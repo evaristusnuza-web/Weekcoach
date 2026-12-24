@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="mt-1 text-sm text-muted">{t('app.promise')}</p>
         </div>
         <nav aria-label={t('app.name')} className="flex flex-col gap-1">
-          {NAV.map((item) => (
+          {NAV.map(item => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -150,7 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label={t('app.name')}
           className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface/95 pb-safe backdrop-blur md:hidden"
         >
-          {NAV.map((item) => (
+          {NAV.map(item => (
             <NavLink
               key={item.to}
               to={item.to}

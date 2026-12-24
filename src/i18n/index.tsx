@@ -25,9 +25,7 @@ function lookup(dict: typeof en, path: string): string | string[] | undefined {
       return undefined;
     }
   }
-  return typeof node === 'string' || Array.isArray(node)
-    ? (node as string | string[])
-    : undefined;
+  return typeof node === 'string' || Array.isArray(node) ? (node as string | string[]) : undefined;
 }
 
 function fill(text: string, vars?: Record<string, Var>): string {

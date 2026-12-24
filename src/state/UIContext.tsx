@@ -94,7 +94,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const dismissToast = useCallback((id: number) => {
-    setToasts((list) => list.filter((item) => item.id !== id));
+    setToasts(list => list.filter(item => item.id !== id));
     const timer = timers.current.get(id);
     if (timer) clearTimeout(timer);
     timers.current.delete(id);
@@ -104,7 +104,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     (request: ToastRequest) => {
       const id = nextId.current++;
       const item: Toast = { tone: 'info', duration: 4500, ...request, id };
-      setToasts((list) => [...list.slice(-2), item]);
+      setToasts(list => [...list.slice(-2), item]);
       const timer = setTimeout(() => dismissToast(id), item.duration);
       timers.current.set(id, timer);
     },
@@ -114,7 +114,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   // Clear pending timers if the app unmounts.
   useEffect(
     () => () => {
-      timers.current.forEach((timer) => clearTimeout(timer));
+      timers.current.forEach(timer => clearTimeout(timer));
       timers.current.clear();
     },
     [],

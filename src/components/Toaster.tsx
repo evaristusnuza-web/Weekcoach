@@ -50,7 +50,7 @@ export function Toaster() {
   const { toasts } = useUI();
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 pb-safe md:bottom-6 md:left-auto md:right-6 md:items-end md:px-0">
-      {toasts.map((item) => (
+      {toasts.map(item => (
         <div key={item.id} className="pointer-events-auto w-full max-w-md">
           <ToastRow item={item} />
         </div>

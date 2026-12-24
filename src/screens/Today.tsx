@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarPlus, CheckCircle2, Clock, MoveRight, Sparkles, Sunrise } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  MoveRight,
+  Sparkles,
+  Sunrise,
+} from 'lucide-react';
 import { BlockCard, EditBlockDialog, MoveBlockDialog } from '../components/Block';
 import { Celebration, EmptyState } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
@@ -9,8 +17,19 @@ import { formatDuration, friendlyDate, toMinutes } from '../lib/time';
 import type { PlanBlock } from '../types';
 
 export function TodayScreen() {
-  const { blocksOn, allBlocks, today, weekStart, dates, setBlockStatus, moveBlock, setBlockTimes, removeBlock, generatePlan, planning } =
-    useWeek();
+  const {
+    blocksOn,
+    allBlocks,
+    today,
+    weekStart,
+    dates,
+    setBlockStatus,
+    moveBlock,
+    setBlockTimes,
+    removeBlock,
+    generatePlan,
+    planning,
+  } = useWeek();
   const { t, dayNames, months } = useI18n();
   const [moving, setMoving] = useState<PlanBlock | null>(null);
   const [editing, setEditing] = useState<PlanBlock | null>(null);
@@ -18,20 +37,24 @@ export function TodayScreen() {
 
   const names = { shortDays: dayNames.short, months };
   const list = blocksOn(today);
-  const doneCount = list.filter((block) => block.status === 'done').length;
+  const doneCount = list.filter(block => block.status === 'done').length;
   const left = list.length - doneCount;
-  const weekIsEmpty = allBlocks.filter((block) => dates.includes(block.date)).length === 0;
+  const weekIsEmpty = allBlocks.filter(block => dates.includes(block.date)).length === 0;
   const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
-  const nextUp = list.find((block) => toMinutes(block.start_time) >= nowMinutes && block.status !== 'done');
+  const nextUp = list.find(
+    block => toMinutes(block.start_time) >= nowMinutes && block.status !== 'done',
+  );
 
   const overdue = allBlocks
-    .filter((block) => block.date < today && block.status === 'planned' && dates.includes(block.date))
-    .sort((a, b) => a.date.localeCompare(b.date) || toMinutes(a.start_time) - toMinutes(b.start_time));
+    .filter(block => block.date < today && block.status === 'planned' && dates.includes(block.date))
+    .sort(
+      (a, b) => a.date.localeCompare(b.date) || toMinutes(a.start_time) - toMinutes(b.start_time),
+    );
 
   const toggle = (block: PlanBlock) => {
     const next = block.status === 'done' ? 'planned' : 'done';
     void setBlockStatus(block.id, next);
-    if (next === 'done') setFire((value) => value + 1);
+    if (next === 'done') setFire(value => value + 1);
   };
 
   return (
@@ -64,9 +87,13 @@ export function TodayScreen() {
             </span>
           </p>
         ) : null}
-        {left > 0 ? <p className="mt-1 text-sm text-muted">{t('today.remaining', { n: left })}</p> : null}
+        {left > 0 ? (
+          <p className="mt-1 text-sm text-muted">{t('today.remaining', { n: left })}</p>
+        ) : null}
         {list.length > 0 && doneCount === list.length ? (
-          <p className="mt-3 font-heading text-base font-semibold text-success">✓ {t('today.allDone')}</p>
+          <p className="mt-3 font-heading text-base font-semibold text-success">
+            ✓ {t('today.allDone')}
+          </p>
         ) : null}
       </header>
 
@@ -108,7 +135,7 @@ export function TodayScreen() {
         )
       ) : (
         <ul className="grid gap-3">
-          {list.map((block) => (
+          {list.map(block => (
             <li key={block.id} className="relative">
               <BlockCard
                 block={block}
@@ -126,7 +153,7 @@ export function TodayScreen() {
         <section className="card">
           <h2 className="text-base font-semibold">{t('today.pastNote')}</h2>
           <ul className="mt-3 grid gap-2">
-            {overdue.slice(0, 6).map((block) => (
+            {overdue.slice(0, 6).map(block => (
               <li key={block.id} className="list-row justify-between gap-2">
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{block.title}</span>
@@ -155,7 +182,7 @@ export function TodayScreen() {
         block={moving}
         weekStart={weekStart}
         today={today}
-        onPick={(date) => moving && void moveBlock(moving.id, date)}
+        onPick={date => moving && void moveBlock(moving.id, date)}
         onClose={() => setMoving(null)}
       />
 

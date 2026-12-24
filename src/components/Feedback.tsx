@@ -76,7 +76,7 @@ export function Celebration({ fire }: { fire: number }) {
   if (!visible) return null;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {bits.map((bit) => (
+      {bits.map(bit => (
         <span
           key={bit.id}
           className="confetti-bit absolute bottom-6 block h-2 w-2 rounded-sm"

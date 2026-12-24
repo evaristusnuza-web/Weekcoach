@@ -15,22 +15,29 @@ import { EmptyState } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
 import { auditObligations, awakeWindows } from '../lib/planner';
-import {
-  durationMinutes,
-  formatDuration,
-  friendlyDate,
-  toMinutes,
-  todayISO,
-} from '../lib/time';
+import { durationMinutes, formatDuration, friendlyDate, toMinutes, todayISO } from '../lib/time';
 import type { ISODate, PlanBlock } from '../types';
 
 /** Minutes of the day that stay free, ignoring sleep (section 13: 1 free hour). */
-function freeMinutes(block: PlanBlock[], date: ISODate, sleepStart: string, sleepEnd: string): number {
+function freeMinutes(
+  block: PlanBlock[],
+  date: ISODate,
+  sleepStart: string,
+  sleepEnd: string,
+): number {
   const awake = awakeWindows(sleepStart, sleepEnd);
   const awakeMinutes = awake.reduce((sum, w) => sum + (w.end - w.start), 0);
   const used = block
-    .filter((item) => item.date === date)
-    .reduce((sum, item) => sum + Math.min(durationMinutes(item.start_time, item.end_time), 1440 - toMinutes(item.start_time)), 0);
+    .filter(item => item.date === date)
+    .reduce(
+      (sum, item) =>
+        sum +
+        Math.min(
+          durationMinutes(item.start_time, item.end_time),
+          1440 - toMinutes(item.start_time),
+        ),
+      0,
+    );
   return Math.max(0, awakeMinutes - used);
 }
 
@@ -68,7 +75,7 @@ export function PlanScreen() {
         weekStart,
         sleepStart,
         sleepEnd,
-        obligations: obligations.map((item) => ({
+        obligations: obligations.map(item => ({
           id: item.id,
           title: item.title,
           days: item.days,
@@ -90,7 +97,7 @@ export function PlanScreen() {
   }, [blocks, dates]);
 
   const planned = blocks.length;
-  const done = blocks.filter((block) => block.status === 'done').length;
+  const done = blocks.filter(block => block.status === 'done').length;
   // The button is only useful once there is something to place.
   const hasSource = obligations.length > 0 || tasks.length > 0 || activities.length > 0;
 
@@ -140,7 +147,11 @@ export function PlanScreen() {
             disabled={planning}
             onClick={() => void generatePlan()}
           >
-            {planning ? <Info size={20} aria-hidden className="animate-spin" /> : <Sparkles size={20} aria-hidden />}
+            {planning ? (
+              <Info size={20} aria-hidden className="animate-spin" />
+            ) : (
+              <Sparkles size={20} aria-hidden />
+            )}
             {planning ? t('plan.making') : t('plan.remake')}
           </button>
         ) : null}
@@ -185,13 +196,18 @@ export function PlanScreen() {
           </h2>
           <p className="mt-1 text-sm text-muted">{t('plan.unplacedHelp')}</p>
           <ul className="mt-3 grid gap-2">
-            {planReport.unplaced.map((item) => (
-              <li key={`${item.source_id}-${item.title}`} className="list-row justify-between gap-2">
+            {planReport.unplaced.map(item => (
+              <li
+                key={`${item.source_id}-${item.title}`}
+                className="list-row justify-between gap-2"
+              >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{item.title}</span>
                   <span className="text-sm text-muted">
                     {formatDuration(item.minutes)} ·{' '}
-                    {item.reason === 'too_long' ? t('plan.unplacedTooLong') : t('plan.unplacedNoRoom')}
+                    {item.reason === 'too_long'
+                      ? t('plan.unplacedTooLong')
+                      : t('plan.unplacedNoRoom')}
                   </span>
                 </span>
                 <Link to="/goals" className="btn btn-quiet btn-sm shrink-0">
@@ -257,12 +273,15 @@ export function PlanScreen() {
                   </p>
                 ) : (
                   <ul className="grid gap-2">
-                    {list.map((block) => (
+                    {list.map(block => (
                       <li key={block.id} className="relative">
                         <BlockCard
                           block={block}
                           onToggleDone={() =>
-                            void setBlockStatus(block.id, block.status === 'done' ? 'planned' : 'done')
+                            void setBlockStatus(
+                              block.id,
+                              block.status === 'done' ? 'planned' : 'done',
+                            )
                           }
                           onMove={() => setMoving(block)}
                           onEdit={() => setEditing(block)}
@@ -274,7 +293,7 @@ export function PlanScreen() {
                 )}
                 <p className="mt-auto flex items-center gap-1 text-xs text-muted">
                   <Check size={12} aria-hidden />
-                  {list.filter((block) => block.status === 'done').length} / {list.length}{' '}
+                  {list.filter(block => block.status === 'done').length} / {list.length}{' '}
                   {t('common.done').toLowerCase()}
                 </p>
               </section>
@@ -287,7 +306,7 @@ export function PlanScreen() {
         block={moving}
         weekStart={weekStart}
         today={today}
-        onPick={(date) => moving && void moveBlock(moving.id, date)}
+        onPick={date => moving && void moveBlock(moving.id, date)}
         onClose={() => setMoving(null)}
       />
 

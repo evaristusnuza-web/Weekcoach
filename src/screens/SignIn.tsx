@@ -32,8 +32,7 @@ export function SignInScreen() {
   const [resetSent, setResetSent] = useState(false);
 
   const emailError = email && !EMAIL_RE.test(email) ? t('common.invalidEmail') : '';
-  const passwordError =
-    password && password.length < 8 ? t('common.min8') : '';
+  const passwordError = password && password.length < 8 ? t('common.min8') : '';
   const confirmError =
     tab === 'create' && confirm && confirm !== password ? t('signIn.passwordsDiffer') : '';
 
@@ -115,7 +114,7 @@ export function SignInScreen() {
           <h2 className="text-xl">{t('signIn.recoveryTitle')}</h2>
         ) : (
           <div role="tablist" aria-label={t('signIn.title')} className="grid grid-cols-2 gap-2">
-            {(['create', 'signin'] as const).map((key) => (
+            {(['create', 'signin'] as const).map(key => (
               <button
                 key={key}
                 type="button"
@@ -182,9 +181,7 @@ export function SignInScreen() {
           <p
             role="status"
             className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm font-medium ${
-              message.tone === 'success'
-                ? 'bg-success-soft text-ink'
-                : 'bg-danger-soft text-ink'
+              message.tone === 'success' ? 'bg-success-soft text-ink' : 'bg-danger-soft text-ink'
             }`}
           >
             <CheckCircle2 size={18} aria-hidden className="mt-0.5 shrink-0" />
@@ -212,9 +209,7 @@ export function SignInScreen() {
               <Mail size={18} aria-hidden />
               {t('signIn.sendReset')}
             </button>
-            {resetSent ? (
-              <p className="text-sm text-muted">{t('signIn.resetSent')}</p>
-            ) : null}
+            {resetSent ? <p className="text-sm text-muted">{t('signIn.resetSent')}</p> : null}
           </div>
         ) : null}
 

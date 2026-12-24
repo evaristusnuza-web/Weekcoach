@@ -1,6 +1,13 @@
 import type { Goal, ISODate, Profile } from '../types';
 import { newId, safeGet, safeSet } from './id';
-import { DEFAULT_PROFILE, TABLES, type NewRow, type Repository, type RowMap, type TableName } from './repository';
+import {
+  DEFAULT_PROFILE,
+  TABLES,
+  type NewRow,
+  type Repository,
+  type RowMap,
+  type TableName,
+} from './repository';
 
 const STORAGE_KEY = 'weekcoach.local.v1';
 
@@ -70,37 +77,41 @@ export class LocalRepository implements Repository {
     userId: string,
     rows: NewRow<T>[],
   ): Promise<RowMap[T][]> {
-    return Promise.all(rows.map((row) => this.insert(table, userId, row)));
+    return Promise.all(rows.map(row => this.insert(table, userId, row)));
   }
 
-  async update<T extends TableName>(table: T, id: string, patch: Partial<RowMap[T]>): Promise<void> {
+  async update<T extends TableName>(
+    table: T,
+    id: string,
+    patch: Partial<RowMap[T]>,
+  ): Promise<void> {
     const rows = this.db[table] as RowMap[T][];
-    const index = rows.findIndex((row) => row.id === id);
+    const index = rows.findIndex(row => row.id === id);
     if (index === -1) return;
     rows[index] = { ...rows[index], ...patch };
     this.persist();
   }
 
   async remove(table: TableName, id: string): Promise<void> {
-    this.db[table] = (this.db[table] as { id: string }[]).filter((row) => row.id !== id) as never;
+    this.db[table] = (this.db[table] as { id: string }[]).filter(row => row.id !== id) as never;
     this.persist();
   }
 
   async removeMany(table: TableName, ids: string[]): Promise<void> {
     const gone = new Set(ids);
-    this.db[table] = (this.db[table] as { id: string }[]).filter((row) => !gone.has(row.id)) as never;
+    this.db[table] = (this.db[table] as { id: string }[]).filter(row => !gone.has(row.id)) as never;
     this.persist();
   }
 
   async listGoalsForWeek(userId: string, weekStart: ISODate): Promise<Goal[]> {
     const goals = await this.list('goals', userId);
-    return goals.filter((goal) => goal.week_start === weekStart);
+    return goals.filter(goal => goal.week_start === weekStart);
   }
 
   async listBlocksForDates(userId: string, dates: ISODate[]) {
     const wanted = new Set(dates);
     const blocks = await this.list('plan_blocks', userId);
-    return blocks.filter((block) => wanted.has(block.date));
+    return blocks.filter(block => wanted.has(block.date));
   }
 
   async clearAllTables(userId: string): Promise<void> {

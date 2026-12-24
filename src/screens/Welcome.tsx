@@ -1,5 +1,14 @@
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarCheck, CheckCircle2, Download, Heart, Target, UserRound, WifiOff } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarCheck,
+  CheckCircle2,
+  Download,
+  Heart,
+  Target,
+  UserRound,
+  WifiOff,
+} from 'lucide-react';
 import { useAuth } from '../state/AuthContext';
 import { useI18n } from '../i18n';
 import { detectPlatform, useInstallPrompt } from '../lib/pwa';
@@ -26,7 +35,11 @@ export function WelcomeScreen() {
   };
 
   const installLine =
-    platform === 'ios' ? t('welcome.installIos') : platform === 'android' ? t('welcome.installAndroid') : t('welcome.installComputer');
+    platform === 'ios'
+      ? t('welcome.installIos')
+      : platform === 'android'
+        ? t('welcome.installAndroid')
+        : t('welcome.installComputer');
 
   const steps = [
     { icon: CalendarCheck, title: t('setup.dutyTitle'), body: t('setup.dutyHelp') },

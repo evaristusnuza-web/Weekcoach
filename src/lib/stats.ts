@@ -38,26 +38,29 @@ export function weekStats(
   tasks: Task[],
   today: ISODate,
 ): WeekStats {
-  const byDay: DayCount[] = dates.map((date) => {
-    const items = blocks.filter((block) => block.date === date);
+  const byDay: DayCount[] = dates.map(date => {
+    const items = blocks.filter(block => block.date === date);
     return {
       date,
       weekday: weekdayIndex(date),
       planned: items.length,
-      done: items.filter((item) => item.status === 'done').length,
-      minutes: items.reduce((sum, item) => sum + durationMinutes(item.start_time, item.end_time), 0),
+      done: items.filter(item => item.status === 'done').length,
+      minutes: items.reduce(
+        (sum, item) => sum + durationMinutes(item.start_time, item.end_time),
+        0,
+      ),
     };
   });
 
-  const doneBlocks = blocks.filter((block) => block.status === 'done');
+  const doneBlocks = blocks.filter(block => block.status === 'done');
   const percent = (done: number, total: number) =>
     total === 0 ? 0 : Math.round((done / total) * 100);
 
   const goalCounts: GoalCount[] = goals
-    .map((goal) => {
-      const itsTasks = tasks.filter((task) => task.goal_id === goal.id);
-      const taskIds = new Set(itsTasks.map((task) => task.id));
-      const done = doneBlocks.filter((block) => taskIds.has(block.source_id)).length;
+    .map(goal => {
+      const itsTasks = tasks.filter(task => task.goal_id === goal.id);
+      const taskIds = new Set(itsTasks.map(task => task.id));
+      const done = doneBlocks.filter(block => taskIds.has(block.source_id)).length;
       const total = itsTasks.length;
       return {
         id: goal.id,
@@ -84,7 +87,7 @@ export function weekStats(
     ),
     byDay,
     goals: goalCounts,
-    daysSeen: dates.filter((date) => date <= today).length,
+    daysSeen: dates.filter(date => date <= today).length,
   };
 }
 

@@ -1,0 +1,61 @@
+# Roadmap: version 2 and 3
+
+Version 1 ships the planner. This file records how the current code is meant to grow, so
+version 2 adds files instead of rewriting them.
+
+## Version 2 — AI coach, reminders, weekly review
+
+**New pieces**
+
+| Piece          | Where it goes                                             | Notes                                                                                                |
+| -------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Coach service  | `src/lib/coach.ts` (interface) + a Supabase Edge Function | `suggestPlan(input)`, `reviewWeek(input)`. The planner stays the authority; the coach only proposes. |
+| Suggestions UI | `screens/Plan.tsx`, new `CoachCard`                       | Each suggestion has **Accept** / **Not now**. Nothing changes without a press.                       |
+| Weekly review  | `screens/Progress.tsx`                                    | "What worked" and "one thing to try next week".                                                      |
+| Reminders      | Edge Function + notification permission                   | Gentle, off by default, one per day maximum.                                                         |
+| Model choice   | one setting (`GEMINI_MODEL`)                              | Section 6 asks for the model name in a single place.                                                 |
+
+**Rules already respected by version 1 that make this safe**
+
+- Screens talk to `useWeek()`, never to a backend, so a coach service can be added beside the
+  repository.
+- `makePlan()` is pure and returns `unplaced` and `warnings` — that is exactly the structured
+  input a coach needs, with no names or notes attached (section 9: send only schedule details).
+- The API key lives on the server: add it as a Supabase Edge Function secret, never in `.env`
+  that Vite reads (`VITE_*` values ship to the browser).
+- If the coach is unreachable the planner still runs — nothing in version 1 depends on it.
+
+**Before release (section 9)**
+
+- Re-read Google's current Gemini terms, the minimum user age and the rules for Europe.
+- Tell users plainly what is sent and that free-tier content may be reviewed by humans.
+- Keep the coach encouraging, brief, honest, and away from medical or mental-health treatment.
+
+## Version 3 — month and year goals, sharing with a counselor
+
+- `goals` needs a period (`week_start` becomes `period_start` + `period`), or a `periods` table.
+- Plans for a month reuse `makePlan()` week by week: it already takes `weekStart` as an argument.
+- Sharing is a new table (`shares`) plus read-only policies for an invited account. Counselors
+  see schedules, not notes.
+
+## Later — Android APK, then iPhone
+
+- Wrap this PWA with Capacitor (`@capacitor/core`, `@capacitor/android`): the code and the
+  Supabase project stay identical, so the APK is a packaging step.
+- Push notifications arrive with Capacitor + an Edge Function, not before.
+
+## Questions for the team (section 11), unanswered as of this build
+
+1. Will people under 18 use the app? (Affects the AI coach terms and the sign-up copy.)
+2. English, French or both at launch? Both are ready in the interface; the store listing and
+   the emails still need a decision.
+3. Who tests the first version? The checklist in `docs/TESTING.md` is written for 5–10 people.
+4. How will the app earn money, if at all? Nothing in version 1 blocks a paid tier: a
+   `profiles.plan` column plus a limit in the goals screen is the shortest path.
+
+## Small technical debts worth doing next
+
+- Split the bundle (the 500 kB warning comes from Supabase + React in one file).
+- Virtualise the week grid if a user stores many weeks of blocks.
+- Add a `deleted_at` column if testers ask for longer undo.
+- Consider an install-time check that the migration ran, instead of a toast on the first save.

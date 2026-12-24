@@ -67,13 +67,17 @@ export class SupabaseRepository implements Repository {
     rows: NewRow<T>[],
   ): Promise<RowMap[T][]> {
     if (rows.length === 0) return [];
-    const payload = rows.map((row) => ({ user_id: userId, id: newId(), ...row }));
+    const payload = rows.map(row => ({ user_id: userId, id: newId(), ...row }));
     const { data, error } = await this.client.from(table).insert(payload).select();
     if (error) fail(`add to ${table}`, error);
     return (data ?? []) as RowMap[T][];
   }
 
-  async update<T extends TableName>(table: T, id: string, patch: Partial<RowMap[T]>): Promise<void> {
+  async update<T extends TableName>(
+    table: T,
+    id: string,
+    patch: Partial<RowMap[T]>,
+  ): Promise<void> {
     const { error } = await this.client
       .from(table)
       .update(patch as Record<string, unknown>)

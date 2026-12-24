@@ -90,13 +90,15 @@ export const en = {
   },
   welcome: {
     title: 'Welcome to WeekCoach',
-    oneSentence: 'WeekCoach turns what you must do, what you enjoy and what you want to achieve into a weekly plan you can follow.',
+    oneSentence:
+      'WeekCoach turns what you must do, what you enjoy and what you want to achieve into a weekly plan you can follow.',
     start: 'Set up my week',
     installTitle: 'Put WeekCoach on your home screen',
     installAndroid: 'In Chrome: open the menu (⋮), choose "Add to Home screen", then Confirm.',
     installIos: 'In Safari: tap the Share icon, choose "Add to Home Screen", then Add.',
     installComputer: 'In Chrome or Edge: click the install icon at the right of the address bar.',
-    offlineNote: 'Once installed it opens like an app and shows your last plan even without internet.',
+    offlineNote:
+      'Once installed it opens like an app and shows your last plan even without internet.',
     skip: 'Take me to my week',
     howItWorks: 'How the week gets built',
   },
@@ -177,7 +179,8 @@ export const en = {
     done: 'Your plan is ready.',
     keptNote: 'Blocks you finished or moved by hand stay where they are.',
     unplacedTitle: 'Did not fit',
-    unplacedHelp: 'There was no honest place for these. Reduce the time, move them to next week, or free an hour.',
+    unplacedHelp:
+      'There was no honest place for these. Reduce the time, move them to next week, or free an hour.',
     unplacedNoRoom: 'No room left in this week',
     unplacedTooLong: 'Longer than any free stretch in a day',
     warnTitle: 'Worth a look',
@@ -215,7 +218,11 @@ export const en = {
     allDone: 'Everything for today is done. Well played.',
     nextUp: 'Next up',
     remaining: '{n} left today',
-    celebrate: ['Nice. One down.', 'Done. That is discipline growing.', 'Good work. Keep the streak.'],
+    celebrate: [
+      'Nice. One down.',
+      'Done. That is discipline growing.',
+      'Good work. Keep the streak.',
+    ],
     pastNote: 'These are behind schedule. Move them to a day that works.',
     moveCta: 'Move to another day',
   },
@@ -244,7 +251,8 @@ export const en = {
     yourName: 'Your name',
     signedInAs: 'Signed in as {email}',
     practiceMode: 'Practice mode',
-    practiceModeHelp: 'You are using WeekCoach without an account. Everything stays on this device. Create an account to keep your data safe and use it on other devices.',
+    practiceModeHelp:
+      'You are using WeekCoach without an account. Everything stays on this device. Create an account to keep your data safe and use it on other devices.',
     createAccount: 'Create an account',
     storage: 'Data location',
     storageLocal: 'This device only (practice mode)',
@@ -262,11 +270,13 @@ export const en = {
     deleteYes: 'Yes, delete everything',
     deleted: 'Your account and data were deleted.',
     thanks: 'Thank you for planning with WeekCoach.',
-    offlineBanner: 'You are offline. This is your last saved plan; changes need an internet connection.',
+    offlineBanner:
+      'You are offline. This is your last saved plan; changes need an internet connection.',
     connectedBanner: 'Back online.',
     saveFailed: 'Could not save. Your words are still here - try again.',
     about: 'About WeekCoach',
-    aboutText: 'Version 1 has the planner and no AI coach yet. The coach, reminders and month planning come in versions 2 and 3.',
+    aboutText:
+      'Version 1 has the planner and no AI coach yet. The coach, reminders and month planning come in versions 2 and 3.',
     weekTitle: 'My week',
     blocksPlaced: 'blocks placed',
     appTitle: 'The app',

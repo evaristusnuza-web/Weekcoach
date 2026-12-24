@@ -43,17 +43,25 @@ function useClashCheck(others: Obligation[]) {
   const { t, dayNames, months } = useI18n();
   return (draft: DutyDraft): string => {
     const start = toMinutes(draft.start_time);
-    const end = toMinutes(draft.end_time) <= start ? toMinutes(draft.end_time) + 1440 : toMinutes(draft.end_time);
+    const end =
+      toMinutes(draft.end_time) <= start
+        ? toMinutes(draft.end_time) + 1440
+        : toMinutes(draft.end_time);
     for (const other of others) {
       if (other.id === draft.id) continue;
-      const shared = other.days.filter((day) => draft.days.includes(day));
+      const shared = other.days.filter(day => draft.days.includes(day));
       if (shared.length === 0) continue;
       const oStart = toMinutes(other.start_time);
-      const oEnd = toMinutes(other.end_time) <= oStart ? toMinutes(other.end_time) + 1440 : toMinutes(other.end_time);
+      const oEnd =
+        toMinutes(other.end_time) <= oStart
+          ? toMinutes(other.end_time) + 1440
+          : toMinutes(other.end_time);
       if (start < oEnd && oStart < end) {
         return t('setup.clashWarn', {
           other: other.title,
-          day: dayNames.long[shared[0]] ?? friendlyDate(String(shared[0]), { shortDays: dayNames.short, months }),
+          day:
+            dayNames.long[shared[0]] ??
+            friendlyDate(String(shared[0]), { shortDays: dayNames.short, months }),
         });
       }
     }
@@ -83,7 +91,10 @@ function DutyDialog({
   const titleError = !form.title.trim() ? t('common.required') : '';
   const daysError = form.days.length === 0 ? t('setup.pickDay') : '';
   const clash = titleError || daysError || timeError ? '' : checkClash(form);
-  const night = !timeError && toMinutes(form.end_time) <= toMinutes(form.start_time) ? t('setup.nightNote') : undefined;
+  const night =
+    !timeError && toMinutes(form.end_time) <= toMinutes(form.start_time)
+      ? t('setup.nightNote')
+      : undefined;
 
   return (
     <Modal
@@ -115,26 +126,26 @@ function DutyDialog({
         <TextField
           label={t('setup.dutyName')}
           value={form.title}
-          onChange={(title) => setForm({ ...form, title })}
+          onChange={title => setForm({ ...form, title })}
           placeholder={t('setup.dutyNameExample')}
           error={titleError}
         />
         <DayPicker
           label={t('setup.dutyDays')}
           selected={form.days}
-          onChange={(days) => setForm({ ...form, days })}
+          onChange={days => setForm({ ...form, days })}
           error={daysError}
         />
         <div className="grid grid-cols-2 gap-3">
           <TimeField
             label={t('setup.dutyStart')}
             value={form.start_time}
-            onChange={(start_time) => setForm({ ...form, start_time })}
+            onChange={start_time => setForm({ ...form, start_time })}
           />
           <TimeField
             label={t('setup.dutyEnd')}
             value={form.end_time}
-            onChange={(end_time) => setForm({ ...form, end_time })}
+            onChange={end_time => setForm({ ...form, end_time })}
             error={timeError}
             hint={night}
           />
@@ -204,7 +215,7 @@ function EnjoyDialog({
         <TextField
           label={t('setup.enjoyName')}
           value={form.title}
-          onChange={(title) => setForm({ ...form, title })}
+          onChange={title => setForm({ ...form, title })}
           placeholder={t('setup.enjoyNameExample')}
           error={titleError}
         />
@@ -212,7 +223,7 @@ function EnjoyDialog({
           <NumberField
             label={t('setup.enjoyTimes')}
             value={form.times_per_week}
-            onChange={(times_per_week) => setForm({ ...form, times_per_week })}
+            onChange={times_per_week => setForm({ ...form, times_per_week })}
             min={1}
             max={7}
             hint={t('setup.timesHelp')}
@@ -221,7 +232,7 @@ function EnjoyDialog({
           <NumberField
             label={t('setup.enjoyDuration')}
             value={form.duration_minutes}
-            onChange={(duration_minutes) => setForm({ ...form, duration_minutes })}
+            onChange={duration_minutes => setForm({ ...form, duration_minutes })}
             min={5}
             max={600}
             step={5}
@@ -307,7 +318,11 @@ export function SetupScreen() {
         {step === 0 ? (
           <div className="mt-4 grid gap-4">
             <div className="grid grid-cols-2 gap-3">
-              <TimeField label={t('setup.sleepStart')} value={sleepStart} onChange={setSleepStart} />
+              <TimeField
+                label={t('setup.sleepStart')}
+                value={sleepStart}
+                onChange={setSleepStart}
+              />
               <TimeField label={t('setup.sleepEnd')} value={sleepEnd} onChange={setSleepEnd} />
             </div>
             <p className="text-sm text-muted">
@@ -337,7 +352,9 @@ export function SetupScreen() {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => setDutyDraft({ title: '', days: [0], start_time: '08:00', end_time: '09:00' })}
+                    onClick={() =>
+                      setDutyDraft({ title: '', days: [0], start_time: '08:00', end_time: '09:00' })
+                    }
                   >
                     <Plus size={20} aria-hidden />
                     {t('setup.addDuty')}
@@ -346,12 +363,12 @@ export function SetupScreen() {
               />
             ) : (
               <ul className="grid gap-2">
-                {obligations.map((item) => (
+                {obligations.map(item => (
                   <li key={item.id} className="list-row justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{item.title}</p>
                       <p className="text-sm text-muted">
-                        {item.days.map((day) => dayNames.short[day]).join(' · ')} · {item.start_time}–
+                        {item.days.map(day => dayNames.short[day]).join(' · ')} · {item.start_time}–
                         {item.end_time}
                       </p>
                     </div>
@@ -391,7 +408,9 @@ export function SetupScreen() {
                 <button
                   type="button"
                   className="btn btn-brand"
-                  onClick={() => setDutyDraft({ title: '', days: [0], start_time: '08:00', end_time: '09:00' })}
+                  onClick={() =>
+                    setDutyDraft({ title: '', days: [0], start_time: '08:00', end_time: '09:00' })
+                  }
                 >
                   <Plus size={20} aria-hidden />
                   {t('setup.addDuty')}
@@ -402,7 +421,7 @@ export function SetupScreen() {
                 className="btn btn-quiet"
                 onClick={async () => {
                   for (const example of STUDENT_DUTIES) {
-                    if (!obligations.some((item) => item.title === example.title)) {
+                    if (!obligations.some(item => item.title === example.title)) {
                       await saveObligation(example);
                     }
                   }
@@ -415,7 +434,7 @@ export function SetupScreen() {
                 className="btn btn-quiet"
                 onClick={async () => {
                   for (const example of WORKER_DUTIES) {
-                    if (!obligations.some((item) => item.title === example.title)) {
+                    if (!obligations.some(item => item.title === example.title)) {
                       await saveObligation(example);
                     }
                   }
@@ -438,7 +457,9 @@ export function SetupScreen() {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => setEnjoyDraft({ title: '', times_per_week: 2, duration_minutes: 60 })}
+                    onClick={() =>
+                      setEnjoyDraft({ title: '', times_per_week: 2, duration_minutes: 60 })
+                    }
                   >
                     <Plus size={20} aria-hidden />
                     {t('setup.addEnjoy')}
@@ -491,7 +512,9 @@ export function SetupScreen() {
                 <button
                   type="button"
                   className="btn btn-brand"
-                  onClick={() => setEnjoyDraft({ title: '', times_per_week: 2, duration_minutes: 60 })}
+                  onClick={() =>
+                    setEnjoyDraft({ title: '', times_per_week: 2, duration_minutes: 60 })
+                  }
                 >
                   <Plus size={20} aria-hidden />
                   {t('setup.addEnjoy')}
@@ -502,7 +525,7 @@ export function SetupScreen() {
                 className="btn btn-quiet"
                 onClick={async () => {
                   for (const example of [...STUDENT_ENJOY, ...WORKER_ENJOY]) {
-                    if (!activities.some((item) => item.title === example.title)) {
+                    if (!activities.some(item => item.title === example.title)) {
                       await saveActivity(example);
                     }
                   }
@@ -524,11 +547,7 @@ export function SetupScreen() {
           <ArrowLeft size={20} aria-hidden />
           {t('common.back')}
         </button>
-        <button
-          type="button"
-          className="btn btn-quiet"
-          onClick={() => navigate('/week')}
-        >
+        <button type="button" className="btn btn-quiet" onClick={() => navigate('/week')}>
           <Minus size={20} aria-hidden />
           {t('common.skip')}
         </button>
@@ -551,7 +570,7 @@ export function SetupScreen() {
           draft={dutyDraft}
           others={obligations}
           onClose={() => setDutyDraft(null)}
-          onSave={async (next) => {
+          onSave={async next => {
             const ok = await saveObligation(next);
             if (ok) {
               await saveProfile({ sleep_start: sleepStart, sleep_end: sleepEnd });
@@ -566,7 +585,7 @@ export function SetupScreen() {
           key={enjoyDraft.id ?? 'new-enjoy'}
           draft={enjoyDraft}
           onClose={() => setEnjoyDraft(null)}
-          onSave={async (next) => saveActivity(next)}
+          onSave={async next => saveActivity(next)}
         />
       ) : null}
     </div>

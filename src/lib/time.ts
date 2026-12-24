@@ -143,7 +143,7 @@ export function mergeIntervals(list: Interval[]): Interval[] {
 /** Remove busy time from free time: subtract(base, busy). */
 export function subtractIntervals(base: Interval[], busy: Interval[]): Interval[] {
   const merged = mergeIntervals(busy);
-  let free = base.map((i) => ({ ...i }));
+  let free = base.map(i => ({ ...i }));
   for (const block of merged) {
     const next: Interval[] = [];
     for (const slot of free) {
@@ -156,5 +156,5 @@ export function subtractIntervals(base: Interval[], busy: Interval[]): Interval[
     }
     free = next;
   }
-  return free.filter((i) => i.end > i.start);
+  return free.filter(i => i.end > i.start);
 }

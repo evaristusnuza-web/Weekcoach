@@ -71,7 +71,7 @@ export function TextField({
         maxLength={maxLength}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={event => onChange(event.target.value)}
       />
     </Wrapper>
   );
@@ -100,7 +100,7 @@ export function TimeField({
         value={value}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={event => onChange(event.target.value)}
       />
     </Wrapper>
   );
@@ -138,7 +138,7 @@ export function NumberField({
         max={max}
         step={step}
         aria-invalid={Boolean(error)}
-        onChange={(event) => onChange(Number(event.target.value))}
+        onChange={event => onChange(Number(event.target.value))}
       />
     </Wrapper>
   );
@@ -164,13 +164,13 @@ export function SelectField<T extends string | number>({
         id={id}
         className="field"
         value={String(value)}
-        onChange={(event) => {
+        onChange={event => {
           const raw = event.target.value;
-          const match = options.find((option) => String(option.value) === raw);
+          const match = options.find(option => String(option.value) === raw);
           if (match) onChange(match.value);
         }}
       >
-        {options.map((option) => (
+        {options.map(option => (
           <option key={String(option.value)} value={String(option.value)}>
             {option.label}
           </option>
@@ -196,7 +196,7 @@ export function DayPicker({
   const toggle = (day: Weekday) =>
     onChange(
       selected.includes(day)
-        ? selected.filter((item) => item !== day)
+        ? selected.filter(item => item !== day)
         : ([...selected, day].sort((a, b) => a - b) as Weekday[]),
     );
 
@@ -204,7 +204,7 @@ export function DayPicker({
     <fieldset>
       <legend className="label">{label}</legend>
       <div className="flex flex-wrap gap-2">
-        {WEEKDAYS.map((day) => {
+        {WEEKDAYS.map(day => {
           const on = selected.includes(day);
           return (
             <button
@@ -219,7 +219,11 @@ export function DayPicker({
               }`}
             >
               {dayNames.short[day]}
-              {on ? <span className="ml-1" aria-hidden>✓</span> : null}
+              {on ? (
+                <span className="ml-1" aria-hidden>
+                  ✓
+                </span>
+              ) : null}
             </button>
           );
         })}

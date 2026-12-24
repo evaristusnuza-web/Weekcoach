@@ -17,7 +17,8 @@ import { bestStreak, currentStreak, doneDatesOf, weekStats } from '../lib/stats'
 import { addDays, formatDuration, friendlyDate } from '../lib/time';
 
 export function ProgressScreen() {
-  const { blocks, allBlocks, goals, tasks, dates, weekStart, today, setWeek, gotoThisWeek } = useWeek();
+  const { blocks, allBlocks, goals, tasks, dates, weekStart, today, setWeek, gotoThisWeek } =
+    useWeek();
   const { t, dayNames, months } = useI18n();
   const names = { shortDays: dayNames.short, months };
 
@@ -157,7 +158,7 @@ export function ProgressScreen() {
         <section className="card">
           <h2 className="text-base font-semibold">{t('progress.goalsAdvanced')}</h2>
           <ul className="mt-3 grid gap-3">
-            {stats.goals.map((goal) => (
+            {stats.goals.map(goal => (
               <li key={goal.id}>
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="min-w-0 truncate font-medium">

@@ -12,7 +12,14 @@
  *  5. What does not fit is returned in `unplaced` instead of being dropped silently.
  *  6. Work is spread over the week: no day is crushed, no day is empty.
  */
-import { addDays, intervalsOverlap, subtractIntervals, toHHMM, toMinutes, type Interval } from './time';
+import {
+  addDays,
+  intervalsOverlap,
+  subtractIntervals,
+  toHHMM,
+  toMinutes,
+  type Interval,
+} from './time';
 import type {
   BlockType,
   HHMM,
@@ -96,8 +103,7 @@ interface DayState {
   dutySlots: { start: number; end: number; title: string }[]; // for clash messages
 }
 
-const awakeTotal = (day: DayState) =>
-  day.awake.reduce((sum, i) => sum + (i.end - i.start), 0);
+const awakeTotal = (day: DayState) => day.awake.reduce((sum, i) => sum + (i.end - i.start), 0);
 
 /**
  * Earliest start on this day where `minutes` fits, or null.
@@ -108,8 +114,8 @@ function findSlot(day: DayState, minutes: number, minGap: number): number | null
   for (const slot of subtractIntervals(day.awake, day.busy)) {
     let lo = slot.start;
     let hi = slot.end;
-    if (day.busy.some((b) => b.end === slot.start)) lo += minGap;
-    if (day.busy.some((b) => b.start === slot.end)) hi -= minGap;
+    if (day.busy.some(b => b.end === slot.start)) lo += minGap;
+    if (day.busy.some(b => b.start === slot.end)) hi -= minGap;
     if (hi - lo >= minutes) return lo;
   }
   return null;
@@ -120,7 +126,7 @@ function findSlot(day: DayState, minutes: number, minGap: number): number | null
  * awake window can not, whatever else the user does - so we say so clearly.
  */
 function canEverFit(awake: Interval[], minutes: number): boolean {
-  return awake.some((window) => window.end - window.start >= minutes);
+  return awake.some(window => window.end - window.start >= minutes);
 }
 
 export function makePlan(input: PlannerInput): PlannerOutput {
@@ -141,7 +147,7 @@ export function makePlan(input: PlannerInput): PlannerOutput {
     flexCount: 0,
     dutySlots: [],
   }));
-  const byDate = new Map(days.map((d) => [d.date, d]));
+  const byDate = new Map(days.map(d => [d.date, d]));
 
   /**
    * Mark time as taken. A block that runs past midnight also blocks the early
@@ -182,10 +188,8 @@ export function makePlan(input: PlannerInput): PlannerOutput {
   });
 
   /* ---- 2. Keep blocks the user finished or moved by hand ---- */
-  const kept: PlanBlock[] = (input.existing ?? []).filter(
-    (b) => b.status === 'done' || b.moved,
-  );
-  const keptIds = kept.map((b) => b.id);
+  const kept: PlanBlock[] = (input.existing ?? []).filter(b => b.status === 'done' || b.moved);
+  const keptIds = kept.map(b => b.id);
   const keptTaskIds = new Set<string>();
   const keptObligationDay = new Set<string>(); // "obligationId|date"
   const keptActivityCount: Record<string, number> = {};
@@ -221,12 +225,12 @@ export function makePlan(input: PlannerInput): PlannerOutput {
       if (!day) continue;
       if (keptObligationDay.has(`${obligation.id}|${date}`)) continue; // moved or finished
 
-      const clash = day.dutySlots.find((b) => intervalsOverlap(b.start, b.end, start, end));
+      const clash = day.dutySlots.find(b => intervalsOverlap(b.start, b.end, start, end));
       if (clash) {
         warnings.push({ kind: 'clash', day: date, titles: [obligation.title, clash.title] });
       }
       // A duty inside sleep hours: place it (real life wins) but ask the user to fix it.
-      const insideSleep = !day.awake.some((w) =>
+      const insideSleep = !day.awake.some(w =>
         intervalsOverlap(w.start, w.end, start, Math.min(end, 1440)),
       );
       if (insideSleep) warnings.push({ kind: 'sleep', day: date, title: obligation.title });
@@ -238,14 +242,9 @@ export function makePlan(input: PlannerInput): PlannerOutput {
   }
 
   /* ---- 4. Place one flexible item on the day with the most room left ---- */
-  const place = (
-    sourceId: string,
-    title: string,
-    type: BlockType,
-    minutes: number,
-  ): boolean => {
+  const place = (sourceId: string, title: string, type: BlockType, minutes: number): boolean => {
     if (minutes <= 0) return false;
-    const candidates = days.flatMap((day) => {
+    const candidates = days.flatMap(day => {
       if (awakeTotal(day) - day.used - minutes < dailyRest) return []; // 1 free hour a day
       const slot = findSlot(day, minutes, gap);
       if (slot === null) return [];
@@ -276,7 +275,9 @@ export function makePlan(input: PlannerInput): PlannerOutput {
     const chosen = candidates[0];
     occupy(chosen.day.date, chosen.slot, chosen.slot + minutes, sourceId);
     chosen.day.flexCount += 1;
-    newBlocks.push(block(type, sourceId, title, chosen.day.date, chosen.slot, chosen.slot + minutes));
+    newBlocks.push(
+      block(type, sourceId, title, chosen.day.date, chosen.slot, chosen.slot + minutes),
+    );
     return true;
   };
 
@@ -351,8 +352,8 @@ export function auditObligations(input: {
   for (let weekday = 0; weekday < 7; weekday++) {
     const date = addDays(input.weekStart, weekday);
     const active = input.obligations
-      .filter((item) => item.days.includes(weekday))
-      .map((item) => {
+      .filter(item => item.days.includes(weekday))
+      .map(item => {
         const start = toMinutes(item.start_time);
         let end = toMinutes(item.end_time);
         if (Number.isNaN(start) || Number.isNaN(end) || start === end) return null;
@@ -365,7 +366,7 @@ export function auditObligations(input: {
       .sort((a, b) => a.start - b.start);
 
     for (const item of active) {
-      const insideSleep = !windows.some((w) =>
+      const insideSleep = !windows.some(w =>
         intervalsOverlap(w.start, w.end, item.start, Math.min(item.end, 1440)),
       );
       if (insideSleep) warnings.push({ kind: 'sleep', day: date, title: item.title });

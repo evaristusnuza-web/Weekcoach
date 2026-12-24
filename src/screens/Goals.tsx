@@ -75,14 +75,14 @@ function GoalDialog({
         <TextField
           label={t('goals.goalTitle')}
           value={form.title}
-          onChange={(title) => setForm({ ...form, title })}
+          onChange={title => setForm({ ...form, title })}
           placeholder={t('goals.goalExample')}
           error={titleError}
         />
         <SelectField<Priority>
           label={t('goals.priority')}
           value={form.priority}
-          onChange={(priority) => setForm({ ...form, priority })}
+          onChange={priority => setForm({ ...form, priority })}
           options={[
             { value: 1, label: t('goals.priority1') },
             { value: 2, label: t('goals.priority2') },
@@ -147,14 +147,14 @@ function TaskDialog({
         <TextField
           label={t('goals.taskTitle')}
           value={form.title}
-          onChange={(title) => setForm({ ...form, title })}
+          onChange={title => setForm({ ...form, title })}
           placeholder={t('goals.taskExample')}
           error={titleError}
         />
         <NumberField
           label={t('goals.taskDuration')}
           value={form.duration_minutes}
-          onChange={(duration_minutes) => setForm({ ...form, duration_minutes })}
+          onChange={duration_minutes => setForm({ ...form, duration_minutes })}
           min={5}
           max={720}
           step={5}
@@ -183,8 +183,8 @@ export function GoalsScreen() {
   const names = { shortDays: dayNames.short, months };
 
   const doneCount = (goal: Goal) => {
-    const taskIds = new Set(tasks.filter((task) => task.goal_id === goal.id).map((task) => task.id));
-    return blocks.filter((block) => taskIds.has(block.source_id) && block.status === 'done').length;
+    const taskIds = new Set(tasks.filter(task => task.goal_id === goal.id).map(task => task.id));
+    return blocks.filter(block => taskIds.has(block.source_id) && block.status === 'done').length;
   };
 
   return (
@@ -244,8 +244,8 @@ export function GoalsScreen() {
           {goals
             .slice()
             .sort((a, b) => Number(a.priority) - Number(b.priority))
-            .map((goal) => {
-              const itsTasks = tasks.filter((task) => task.goal_id === goal.id);
+            .map(goal => {
+              const itsTasks = tasks.filter(task => task.goal_id === goal.id);
               const done = doneCount(goal);
               return (
                 <li key={goal.id} className="card">
@@ -253,8 +253,7 @@ export function GoalsScreen() {
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className={`pill ${priorityTone[goal.priority]}`}>
-                          <Flag size={12} aria-hidden />
-                          P{goal.priority}
+                          <Flag size={12} aria-hidden />P{goal.priority}
                         </span>
                         <span className="font-heading text-lg font-semibold">{goal.title}</span>
                       </p>
@@ -292,7 +291,7 @@ export function GoalsScreen() {
                     <ul className="mt-3 grid gap-2">
                       {itsTasks.map((task: Task) => {
                         const block = blocks.find(
-                          (item) => item.source_id === task.id && item.type === 'goal_task',
+                          item => item.source_id === task.id && item.type === 'goal_task',
                         );
                         const finished = block?.status === 'done';
                         return (
@@ -303,7 +302,9 @@ export function GoalsScreen() {
                               ) : (
                                 <Circle size={18} aria-hidden className="shrink-0 text-muted" />
                               )}
-                              <span className={`truncate ${finished ? 'line-through opacity-70' : ''}`}>
+                              <span
+                                className={`truncate ${finished ? 'line-through opacity-70' : ''}`}
+                              >
                                 {task.title}
                               </span>
                             </span>
@@ -344,7 +345,9 @@ export function GoalsScreen() {
                   <button
                     type="button"
                     className="btn btn-quiet btn-sm mt-3"
-                    onClick={() => setTaskDraft({ goal_id: goal.id, title: '', duration_minutes: 60 })}
+                    onClick={() =>
+                      setTaskDraft({ goal_id: goal.id, title: '', duration_minutes: 60 })
+                    }
                   >
                     <Plus size={16} aria-hidden />
                     {t('goals.addTask')}
@@ -375,17 +378,17 @@ export function GoalsScreen() {
           key={goalDraft.id ?? 'new-goal'}
           draft={goalDraft}
           onClose={() => setGoalDraft(null)}
-          onSave={async (next) => saveGoal(next)}
+          onSave={async next => saveGoal(next)}
         />
       ) : null}
 
       {taskDraft ? (
         <TaskDialog
           key={taskDraft.id ?? 'new-task'}
-          goalTitle={goals.find((goal) => goal.id === taskDraft.goal_id)?.title ?? ''}
+          goalTitle={goals.find(goal => goal.id === taskDraft.goal_id)?.title ?? ''}
           draft={taskDraft}
           onClose={() => setTaskDraft(null)}
-          onSave={async (next) => saveTask(next)}
+          onSave={async next => saveTask(next)}
         />
       ) : null}
     </div>

@@ -27,7 +27,8 @@ import type { Language } from '../types';
 
 export function ProfileScreen() {
   const { user, signOut, mode } = useAuth();
-  const { profile, saveProfile, exportData, wipeEverything, obligations, goals, blocks } = useWeek();
+  const { profile, saveProfile, exportData, wipeEverything, obligations, goals, blocks } =
+    useWeek();
   const { theme, setTheme, online } = useUI();
   const { t, lang, setLang } = useI18n();
   const navigate = useNavigate();
@@ -52,10 +53,17 @@ export function ProfileScreen() {
           {t('profile.title')}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          {mode === 'local' ? t('profile.practiceMode') : t('profile.signedInAs', { email: user?.email ?? '' })}
+          {mode === 'local'
+            ? t('profile.practiceMode')
+            : t('profile.signedInAs', { email: user?.email ?? '' })}
         </p>
         <div className="mt-4 grid gap-3">
-          <TextField label={t('profile.yourName')} value={name} onChange={setName} autoComplete="given-name" />
+          <TextField
+            label={t('profile.yourName')}
+            value={name}
+            onChange={setName}
+            autoComplete="given-name"
+          />
           <button
             type="button"
             className="btn btn-brand"
@@ -74,9 +82,7 @@ export function ProfileScreen() {
           <div>
             <h2 className="font-semibold">{t('profile.practiceMode')}</h2>
             <p className="text-sm text-muted">{t('profile.practiceModeHelp')}</p>
-            {hasCloud ? null : (
-              <p className="mt-2 text-sm text-muted">{t('profile.needEnv')}</p>
-            )}
+            {hasCloud ? null : <p className="mt-2 text-sm text-muted">{t('profile.needEnv')}</p>}
           </div>
         </section>
       ) : null}
@@ -89,7 +95,7 @@ export function ProfileScreen() {
         <SelectField<Language>
           label={t('common.language')}
           value={lang}
-          onChange={(next) => {
+          onChange={next => {
             setLang(next);
             void saveProfile({ language: next });
           }}
@@ -165,7 +171,9 @@ export function ProfileScreen() {
             )}
           </>
         )}
-        <p className="text-sm text-muted">{online ? t('profile.onlineNow') : t('profile.offlineBanner')}</p>
+        <p className="text-sm text-muted">
+          {online ? t('profile.onlineNow') : t('profile.offlineBanner')}
+        </p>
       </section>
 
       <section className="card grid gap-3">
@@ -174,7 +182,8 @@ export function ProfileScreen() {
           {t('profile.dataTitle')}
         </h2>
         <p className="text-sm text-muted">
-          {t('profile.storage')}: {repository.kind === 'local' ? t('profile.storageLocal') : t('profile.storageSupabase')}
+          {t('profile.storage')}:{' '}
+          {repository.kind === 'local' ? t('profile.storageLocal') : t('profile.storageSupabase')}
         </p>
         <button type="button" className="btn btn-quiet" onClick={exportData}>
           <Download size={18} aria-hidden />
@@ -189,11 +198,7 @@ export function ProfileScreen() {
           </button>
         ) : null}
 
-        <button
-          type="button"
-          className="btn btn-danger"
-          onClick={() => setAskDelete(true)}
-        >
+        <button type="button" className="btn btn-danger" onClick={() => setAskDelete(true)}>
           <Trash2 size={18} aria-hidden />
           {t('profile.deleteAccount')}
         </button>
@@ -203,7 +208,9 @@ export function ProfileScreen() {
         <h2 className="font-semibold">{t('profile.about')}</h2>
         <p className="mt-1 text-sm text-muted">{t('profile.aboutText')}</p>
         <p className="mt-2 text-sm text-muted">{t('app.promise')}</p>
-        <p className="mt-3 text-xs text-muted">{t('app.version')} · {t('profile.buildNote')}</p>
+        <p className="mt-3 text-xs text-muted">
+          {t('app.version')} · {t('profile.buildNote')}
+        </p>
       </section>
 
       <ConfirmDialog

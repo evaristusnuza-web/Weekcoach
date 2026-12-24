@@ -208,11 +208,11 @@ export function MoveBlockDialog({
           >
             <span>
               <span className="font-semibold">{dayNames.long[index]}</span>
-              <span className="ml-2 text-sm text-muted">
-                {friendlyDate(date, names, today)}
-              </span>
+              <span className="ml-2 text-sm text-muted">{friendlyDate(date, names, today)}</span>
             </span>
-            {date === block?.date ? <span className="text-sm text-muted">{t('common.done')}</span> : null}
+            {date === block?.date ? (
+              <span className="text-sm text-muted">{t('common.done')}</span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -235,8 +235,7 @@ export function EditBlockDialog({
   const [end, setEnd] = useState(block?.end_time ?? '10:00');
   const [busy, setBusy] = useState(false);
   const error = block ? timeRangeError(start, end, t) : '';
-  const night =
-    !error && toMinutes(end) <= toMinutes(start) ? t('setup.nightNote') : undefined;
+  const night = !error && toMinutes(end) <= toMinutes(start) ? t('setup.nightNote') : undefined;
 
   return (
     <Modal

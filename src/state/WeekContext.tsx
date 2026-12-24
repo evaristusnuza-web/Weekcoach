@@ -44,8 +44,20 @@ export interface PlanReport {
   unplaced: UnplacedItem[];
 }
 
-const reportKey = (userId: string, weekStart: ISODate) =>
-  `weekcoach.report.${userId}.${weekStart}`;
+/** Last data we managed to load, so an offline phone still shows the plan (section 8). */
+const snapshotKey = (userId: string) => `weekcoach.snapshot.${userId}`;
+
+interface Snapshot {
+  at: string;
+  profile: Profile;
+  obligations: Obligation[];
+  activities: Activity[];
+  goals: Goal[];
+  tasks: Task[];
+  blocks: PlanBlock[];
+}
+
+const reportKey = (userId: string, weekStart: ISODate) => `weekcoach.report.${userId}.${weekStart}`;
 
 export function readReport(userId: string, weekStart: ISODate): PlanReport | null {
   try {
@@ -149,14 +161,14 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const dates = useMemo(() => weekDates(weekStart), [weekStart]);
   const today = todayISO();
   const blocks = useMemo(
-    () => allBlocks.filter((block) => dates.includes(block.date)),
+    () => allBlocks.filter(block => dates.includes(block.date)),
     [allBlocks, dates],
   );
 
   const blocksOn = useCallback(
     (date: ISODate) =>
       allBlocks
-        .filter((block) => block.date === date)
+        .filter(block => block.date === date)
         .sort((a, b) => toMinutes(a.start_time) - toMinutes(b.start_time)),
     [allBlocks],
   );
@@ -199,16 +211,30 @@ export function WeekProvider({ children }: { children: ReactNode }) {
           repository.list('tasks', userId),
           repository.list('plan_blocks', userId),
         ]);
-      const weekGoals = allGoals.filter((goal) => goal.week_start === weekStart);
-      const goalIds = new Set(weekGoals.map((goal) => goal.id));
+      const weekGoals = allGoals.filter(goal => goal.week_start === weekStart);
+      const goalIds = new Set(weekGoals.map(goal => goal.id));
       setProfile(nextProfile);
       setObligations(storedObligations);
       setActivities(storedActivities);
       setGoals(weekGoals);
-      setTasks(allTasks.filter((task) => goalIds.has(task.goal_id)));
+      setTasks(allTasks.filter(task => goalIds.has(task.goal_id)));
       setAllBlocks(storedBlocks);
       setPlanReport(readReport(userId, weekStart));
       setReady(true);
+      try {
+        const snapshot: Snapshot = {
+          at: new Date().toISOString(),
+          profile: nextProfile,
+          obligations: storedObligations,
+          activities: storedActivities,
+          goals: allGoals,
+          tasks: allTasks,
+          blocks: storedBlocks,
+        };
+        localStorage.setItem(snapshotKey(userId), JSON.stringify(snapshot));
+      } catch {
+        /* a full storage box must not break the app */
+      }
 
       // A returning user gets the language saved on their account - but never
       // over a language this person already picked on this device.
@@ -217,12 +243,38 @@ export function WeekProvider({ children }: { children: ReactNode }) {
         if (!languageChosen() && nextProfile.language !== lang) setLang(nextProfile.language);
       }
     } catch {
-      // Keep whatever is already on screen and say what happened.
-      saveFailed(() => void reload());
+      // Section 15: no internet -> show the last loaded plan and explain the rest.
+      const shown = useLastSnapshot(userId);
+      if (shown) {
+        toast({ message: t('profile.offlineBanner'), tone: 'error', duration: 7000 });
+      } else {
+        saveFailed(() => void reload());
+      }
     } finally {
       setLoading(false);
     }
-  }, [userId, weekStart, saveFailed, lang, setLang]);
+  }, [userId, weekStart, saveFailed, toast, t, lang, setLang]);
+
+  /** Paint the stored snapshot; true when there was one to show. */
+  function useLastSnapshot(id: string): boolean {
+    try {
+      const raw = localStorage.getItem(snapshotKey(id));
+      if (!raw) return false;
+      const snapshot = JSON.parse(raw) as Snapshot;
+      const weekGoals = snapshot.goals.filter(goal => goal.week_start === weekStart);
+      const goalIds = new Set(weekGoals.map(goal => goal.id));
+      setProfile(snapshot.profile);
+      setObligations(snapshot.obligations ?? []);
+      setActivities(snapshot.activities ?? []);
+      setGoals(weekGoals);
+      setTasks((snapshot.tasks ?? []).filter(task => goalIds.has(task.goal_id)));
+      setAllBlocks(snapshot.blocks ?? []);
+      setReady(true);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   // A different week means a different planner report.
   useEffect(() => {
@@ -248,7 +300,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const saveProfile = useCallback(
     async (patch: Partial<Omit<Profile, 'id'>>) => {
       if (!userId || !canWrite()) return;
-      setProfile((current) => ({ ...(current ?? emptyProfile(userId)), ...patch }));
+      setProfile(current => ({ ...(current ?? emptyProfile(userId)), ...patch }));
       try {
         setProfile(await repository.upsertProfile(userId, patch));
         toast({ message: t('common.saved'), tone: 'success' });
@@ -294,7 +346,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
 
   /* -------------------------- duties ------------------------- */
   const saveObligation = useCallback<WeekValue['saveObligation']>(
-    async (input) => {
+    async input => {
       if (!userId || !canWrite()) return false;
       const payload = {
         title: input.title.trim(),
@@ -319,16 +371,20 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const removeObligation = useCallback(
     async (id: string) => {
       if (!userId || !canWrite()) return;
-      const gone = obligations.find((item) => item.id === id);
+      const gone = obligations.find(item => item.id === id);
       if (!gone) return;
-      const related = allBlocks.filter((block) => block.source_id === id);
+      const related = allBlocks.filter(block => block.source_id === id);
       try {
-        if (related.length) await repository.removeMany('plan_blocks', related.map((b) => b.id));
+        if (related.length)
+          await repository.removeMany(
+            'plan_blocks',
+            related.map(b => b.id),
+          );
         await repository.remove('obligations', id);
         await reload();
         undoableDelete(t('setup.deletedDuty'), [
           { table: 'obligations', row: gone as unknown as Row },
-          ...related.map((row) => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
+          ...related.map(row => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
         ]);
       } catch {
         saveFailed(() => void removeObligation(id));
@@ -339,7 +395,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
 
   /* ------------------------ enjoyables ----------------------- */
   const saveActivity = useCallback<WeekValue['saveActivity']>(
-    async (input) => {
+    async input => {
       if (!userId || !canWrite()) return false;
       const payload = {
         title: input.title.trim(),
@@ -363,16 +419,20 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const removeActivity = useCallback(
     async (id: string) => {
       if (!userId || !canWrite()) return;
-      const gone = activities.find((item) => item.id === id);
+      const gone = activities.find(item => item.id === id);
       if (!gone) return;
-      const related = allBlocks.filter((block) => block.source_id === id);
+      const related = allBlocks.filter(block => block.source_id === id);
       try {
-        if (related.length) await repository.removeMany('plan_blocks', related.map((b) => b.id));
+        if (related.length)
+          await repository.removeMany(
+            'plan_blocks',
+            related.map(b => b.id),
+          );
         await repository.remove('activities', id);
         await reload();
         undoableDelete(t('setup.deletedEnjoy'), [
           { table: 'activities', row: gone as unknown as Row },
-          ...related.map((row) => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
+          ...related.map(row => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
         ]);
       } catch {
         saveFailed(() => void removeActivity(id));
@@ -383,7 +443,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
 
   /* --------------------------- goals ------------------------- */
   const saveGoal = useCallback<WeekValue['saveGoal']>(
-    async (input) => {
+    async input => {
       if (!userId || !canWrite()) return false;
       if (!input.id && goals.length >= MAX_GOALS) {
         toast({ message: t('goals.limitReached'), tone: 'error', duration: 6000 });
@@ -411,20 +471,28 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const removeGoal = useCallback(
     async (id: string) => {
       if (!userId || !canWrite()) return;
-      const goal = goals.find((item) => item.id === id);
+      const goal = goals.find(item => item.id === id);
       if (!goal) return;
-      const itsTasks = tasks.filter((task) => task.goal_id === id);
-      const taskIds = new Set(itsTasks.map((task) => task.id));
-      const itsBlocks = allBlocks.filter((block) => taskIds.has(block.source_id));
+      const itsTasks = tasks.filter(task => task.goal_id === id);
+      const taskIds = new Set(itsTasks.map(task => task.id));
+      const itsBlocks = allBlocks.filter(block => taskIds.has(block.source_id));
       try {
-        if (itsBlocks.length) await repository.removeMany('plan_blocks', itsBlocks.map((b) => b.id));
-        if (itsTasks.length) await repository.removeMany('tasks', itsTasks.map((task) => task.id));
+        if (itsBlocks.length)
+          await repository.removeMany(
+            'plan_blocks',
+            itsBlocks.map(b => b.id),
+          );
+        if (itsTasks.length)
+          await repository.removeMany(
+            'tasks',
+            itsTasks.map(task => task.id),
+          );
         await repository.remove('goals', id);
         await reload();
         undoableDelete(t('goals.deletedGoal'), [
           { table: 'goals', row: goal as unknown as Row },
-          ...itsTasks.map((row) => ({ table: 'tasks' as const, row: row as unknown as Row })),
-          ...itsBlocks.map((row) => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
+          ...itsTasks.map(row => ({ table: 'tasks' as const, row: row as unknown as Row })),
+          ...itsBlocks.map(row => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
         ]);
       } catch {
         saveFailed(() => void removeGoal(id));
@@ -435,7 +503,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
 
   /* --------------------------- tasks ------------------------- */
   const saveTask = useCallback<WeekValue['saveTask']>(
-    async (input) => {
+    async input => {
       if (!userId || !canWrite()) return false;
       const payload = {
         goal_id: input.goal_id,
@@ -459,16 +527,20 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const removeTask = useCallback(
     async (id: string) => {
       if (!userId || !canWrite()) return;
-      const task = tasks.find((item) => item.id === id);
+      const task = tasks.find(item => item.id === id);
       if (!task) return;
-      const itsBlocks = allBlocks.filter((block) => block.source_id === id);
+      const itsBlocks = allBlocks.filter(block => block.source_id === id);
       try {
-        if (itsBlocks.length) await repository.removeMany('plan_blocks', itsBlocks.map((b) => b.id));
+        if (itsBlocks.length)
+          await repository.removeMany(
+            'plan_blocks',
+            itsBlocks.map(b => b.id),
+          );
         await repository.remove('tasks', id);
         await reload();
         undoableDelete(t('goals.deletedTask'), [
           { table: 'tasks', row: task as unknown as Row },
-          ...itsBlocks.map((row) => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
+          ...itsBlocks.map(row => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
         ]);
       } catch {
         saveFailed(() => void removeTask(id));
@@ -486,22 +558,22 @@ export function WeekProvider({ children }: { children: ReactNode }) {
     }
 
     setPlanning(true);
-    const planObligations: PlannerObligation[] = obligations.map((item) => ({
+    const planObligations: PlannerObligation[] = obligations.map(item => ({
       id: item.id,
       title: item.title,
       days: item.days,
       start_time: item.start_time,
       end_time: item.end_time,
     }));
-    const priorityById = new Map(goals.map((goal) => [goal.id, Number(goal.priority)]));
-    const planTasks: PlannerTask[] = tasks.map((task) => ({
+    const priorityById = new Map(goals.map(goal => [goal.id, Number(goal.priority)]));
+    const planTasks: PlannerTask[] = tasks.map(task => ({
       id: task.id,
       goal_id: task.goal_id,
       title: task.title,
       duration_minutes: task.duration_minutes,
       priority: priorityById.get(task.goal_id) ?? 2,
     }));
-    const planActivities: PlannerActivity[] = activities.map((item) => ({
+    const planActivities: PlannerActivity[] = activities.map(item => ({
       id: item.id,
       title: item.title,
       times_per_week: item.times_per_week,
@@ -519,16 +591,19 @@ export function WeekProvider({ children }: { children: ReactNode }) {
     });
 
     /* Section 13: a new plan keeps the blocks you finished or moved by hand. */
-    const replaceable = blocks.filter((block) => block.status === 'planned' && !block.moved);
+    const replaceable = blocks.filter(block => block.status === 'planned' && !block.moved);
     try {
       if (replaceable.length) {
-        await repository.removeMany('plan_blocks', replaceable.map((block) => block.id));
+        await repository.removeMany(
+          'plan_blocks',
+          replaceable.map(block => block.id),
+        );
       }
       if (result.blocks.length) {
         await repository.insertMany(
           'plan_blocks',
           userId,
-          result.blocks.map((block) => ({ ...block, status: 'planned' as const, moved: false })),
+          result.blocks.map(block => ({ ...block, status: 'planned' as const, moved: false })),
         );
       }
       await reload();
@@ -547,7 +622,11 @@ export function WeekProvider({ children }: { children: ReactNode }) {
         duration: 6000,
       });
       if (result.unplaced.length) {
-        toast({ message: t('plan.unplacedTitle') + ' · ' + result.unplaced.length, tone: 'error', duration: 7000 });
+        toast({
+          message: t('plan.unplacedTitle') + ' · ' + result.unplaced.length,
+          tone: 'error',
+          duration: 7000,
+        });
       }
     } catch {
       saveFailed(() => void generatePlan());
@@ -574,9 +653,9 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const setBlockStatus = useCallback(
     async (id: string, status: 'planned' | 'done') => {
       if (!userId || !canWrite()) return;
-      const before = allBlocks.find((block) => block.id === id);
+      const before = allBlocks.find(block => block.id === id);
       if (!before) return;
-      setAllBlocks((list) => list.map((block) => (block.id === id ? { ...block, status } : block)));
+      setAllBlocks(list => list.map(block => (block.id === id ? { ...block, status } : block)));
       try {
         await repository.update('plan_blocks', id, { status });
         if (status === 'done') {
@@ -588,7 +667,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
           });
         }
       } catch {
-        setAllBlocks((list) => list.map((block) => (block.id === id ? before : block)));
+        setAllBlocks(list => list.map(block => (block.id === id ? before : block)));
         saveFailed(() => void setBlockStatus(id, status));
       }
     },
@@ -598,12 +677,12 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const moveBlock = useCallback(
     async (id: string, date: ISODate) => {
       if (!userId || !canWrite()) return;
-      const block = allBlocks.find((item) => item.id === id);
+      const block = allBlocks.find(item => item.id === id);
       if (!block || block.date === date) return;
       try {
         await repository.update('plan_blocks', id, { date, moved: true });
-        setAllBlocks((list) =>
-          list.map((item) => (item.id === id ? { ...item, date, moved: true } : item)),
+        setAllBlocks(list =>
+          list.map(item => (item.id === id ? { ...item, date, moved: true } : item)),
         );
         toast({
           message: t('plan.movedTo', { day: dayNames.long[mondayWeekday(date)] ?? date }),
@@ -622,16 +701,16 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const setBlockTimes = useCallback(
     async (id: string, start: string, end: string) => {
       if (!userId || !canWrite()) return;
-      const block = allBlocks.find((item) => item.id === id);
+      const block = allBlocks.find(item => item.id === id);
       if (!block) return;
       const patch = { start_time: start, end_time: end, moved: true };
-      setAllBlocks((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+      setAllBlocks(list => list.map(item => (item.id === id ? { ...item, ...patch } : item)));
       try {
         await repository.update('plan_blocks', id, patch);
         const startMin = toMinutes(start);
         const endMin = toMinutes(end) <= toMinutes(start) ? toMinutes(end) + 1440 : toMinutes(end);
         const clashes = blocks.some(
-          (item) =>
+          item =>
             item.id !== id &&
             item.date === block.date &&
             toMinutes(item.start_time) < endMin &&
@@ -643,7 +722,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
           duration: clashes ? 7000 : 2600,
         });
       } catch {
-        setAllBlocks((list) => list.map((item) => (item.id === id ? block : item)));
+        setAllBlocks(list => list.map(item => (item.id === id ? block : item)));
         saveFailed(() => void setBlockTimes(id, start, end));
       }
     },
@@ -653,16 +732,16 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const removeBlock = useCallback(
     async (id: string) => {
       if (!userId || !canWrite()) return;
-      const gone = allBlocks.find((block) => block.id === id);
+      const gone = allBlocks.find(block => block.id === id);
       if (!gone) return;
-      setAllBlocks((list) => list.filter((block) => block.id !== id));
+      setAllBlocks(list => list.filter(block => block.id !== id));
       try {
         await repository.remove('plan_blocks', id);
         undoableDelete(t('plan.deletedBlock'), [
           { table: 'plan_blocks', row: gone as unknown as Row },
         ]);
       } catch {
-        setAllBlocks((list) => [...list, gone]);
+        setAllBlocks(list => [...list, gone]);
         saveFailed(() => void removeBlock(id));
       }
     },
@@ -709,12 +788,18 @@ export function WeekProvider({ children }: { children: ReactNode }) {
     setTasks([]);
     setAllBlocks([]);
     setReady(false);
+    try {
+      localStorage.removeItem(snapshotKey(userId));
+      localStorage.removeItem(reportKey(userId, weekStart));
+    } catch {
+      /* ignore */
+    }
     toast({ message: t('profile.deleted'), tone: 'info', duration: 6000 });
-  }, [userId, toast, t, saveFailed]);
+  }, [userId, weekStart, toast, t, saveFailed]);
 
   /* -------------------------- week nav ----------------------- */
   const setWeek = useCallback(
-    (delta: number) => setWeekStart((current) => addDays(current, delta * 7)),
+    (delta: number) => setWeekStart(current => addDays(current, delta * 7)),
     [],
   );
   const gotoThisWeek = useCallback(() => setWeekStart(mondayOf(todayISO())), []);
