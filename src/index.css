@@ -1,0 +1,249 @@
+/* Fonts are bundled (no internet needed) - see src/main.tsx imports */
+@import 'tailwindcss';
+
+/* Dark mode is driven by a .dark class on <html>, not only by the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Colours from section 7 of the WeekCoach product document.
+  `inline` means the utility (bg-canvas) points at a CSS variable, so it changes
+  automatically when the app switches between light and dark mode.
+*/
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Poppins', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+
+  --color-brand: #4338ca; /* Indigo - main, headers, navigation */
+  --color-brand-ink: var(--c-brand-ink);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-action: #ff7a66; /* Coral - main action buttons (dark text) */
+  --color-action-soft: var(--c-action-soft);
+  --color-success: #34d399; /* Mint - success and completed tasks */
+  --color-success-soft: var(--c-success-soft);
+  --color-warn: #f59e0b;
+  --color-warn-soft: var(--c-warn-soft);
+  --color-danger: #dc2626;
+  --color-danger-soft: var(--c-danger-soft);
+
+  --radius-card: 1rem; /* rounded cards */
+}
+
+:root {
+  --c-canvas: #f8f7ff; /* light background */
+  --c-surface: #ffffff;
+  --c-surface-2: #f1eefe;
+  --c-ink: #1e1b2e; /* light-mode text */
+  --c-muted: #5b5675;
+  --c-line: #e4e0f5;
+  --c-brand-ink: #ffffff;
+  --c-brand-soft: #e6e3fd;
+  --c-action-soft: #ffeee9;
+  --c-success-soft: #ddfaf0;
+  --c-warn-soft: #fdf1dc;
+  --c-danger-soft: #fdeaea;
+}
+
+.dark {
+  --c-canvas: #14121f; /* dark background */
+  --c-surface: #1e1b2c;
+  --c-surface-2: #272339;
+  --c-ink: #f4f3fa; /* dark-mode text */
+  --c-muted: #a9a3c2;
+  --c-line: #322c49;
+  --c-brand-ink: #ffffff;
+  --c-brand-soft: #2a2450;
+  --c-action-soft: #3a2620;
+  --c-success-soft: #1c3a30;
+  --c-warn-soft: #3a2f18;
+  --c-danger-soft: #3c2020;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink;
+    font-size: 16px; /* body text is never smaller than 16px */
+    line-height: 1.55;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading font-semibold tracking-tight;
+  }
+
+  h1 {
+    @apply text-2xl;
+  }
+  h2 {
+    @apply text-xl;
+  }
+  h3 {
+    @apply text-lg;
+  }
+
+  /* A visible focus ring for keyboard users (accessibility, section 15) */
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+@layer components {
+  /* Cards */
+  .card {
+    @apply rounded-card border border-line bg-surface p-4 shadow-sm;
+  }
+
+  /* Buttons are at least 48px high (section 7) */
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-3
+      text-base font-semibold transition active:scale-[0.98] disabled:pointer-events-none
+      disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-action text-[#1E1B2E] hover:brightness-105; /* coral, dark text */
+  }
+  .btn-brand {
+    @apply bg-brand text-brand-ink hover:brightness-125;
+  }
+  .btn-success {
+    @apply bg-success text-[#1E1B2E]; /* mint, dark text */
+  }
+  .btn-quiet {
+    @apply border border-line bg-surface text-ink hover:bg-surface-2;
+  }
+  .btn-ghost {
+    @apply text-ink hover:bg-surface-2;
+  }
+  .btn-danger {
+    @apply bg-danger text-white hover:brightness-110;
+  }
+  .btn-sm {
+    @apply min-h-10 rounded-full px-4 py-2 text-sm;
+  }
+
+  /* Form fields */
+  .label {
+    @apply mb-1 block text-sm font-medium text-muted;
+  }
+  .field {
+    @apply min-h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-ink
+      placeholder:text-muted/70 focus:border-brand;
+  }
+  .field-error {
+    @apply border-danger;
+  }
+
+  /* Small status pill - always paired with an icon or text, never colour alone */
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold;
+  }
+
+  .list-row {
+    @apply flex items-center gap-3 rounded-xl border border-line bg-surface p-3;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Room for the phone's home indicator under the bottom navigation. */
+@utility pb-safe {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Animations: short and smooth (section 7) */
+@keyframes wc-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes wc-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes wc-pop {
+  0% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes wc-confetti {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-120px) rotate(320deg);
+    opacity: 0;
+  }
+}
+
+.anim-fade {
+  animation: wc-fade-in 0.18s ease-out both;
+}
+.anim-up {
+  animation: wc-slide-up 0.22s ease-out both;
+}
+.anim-pop {
+  animation: wc-pop 0.25s ease-out both;
+}
+.confetti-bit {
+  animation: wc-confetti 0.9s ease-out forwards;
+}
+
+/* People who asked for less movement get none (section 7) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,105 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { en } from './en';
+import { fr } from './fr';
+import type { Language } from '../types';
+
+const dictionaries: Record<Language, typeof en> = { en, fr };
+const STORAGE_KEY = 'weekcoach.language';
+
+type Var = string | number;
+
+function lookup(dict: typeof en, path: string): string | string[] | undefined {
+  let node: unknown = dict;
+  for (const part of path.split('.')) {
+    if (node && typeof node === 'object' && part in (node as Record<string, unknown>)) {
+      node = (node as Record<string, unknown>)[part];
+    } else {
+      return undefined;
+    }
+  }
+  return typeof node === 'string' || Array.isArray(node)
+    ? (node as string | string[])
+    : undefined;
+}
+
+function fill(text: string, vars?: Record<string, Var>): string {
+  if (!vars) return text;
+  return text.replace(/\{(\w+)\}/g, (whole, key: string) =>
+    key in vars ? String(vars[key]) : whole,
+  );
+}
+
+interface I18nValue {
+  lang: Language;
+  setLang(lang: Language): void;
+  /** t('today.title') or t('plan.successToast', { n: 12 }) */
+  t(path: string, vars?: Record<string, Var>): string;
+  /** Some messages are a list, e.g. a random celebration line. */
+  tList(path: string): string[];
+  dayNames: { short: string[]; long: string[] };
+  months: string[];
+}
+
+const I18nContext = createContext<I18nValue | null>(null);
+
+function detectLang(): Language {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === 'en' || saved === 'fr') return saved;
+  } catch {
+    /* ignore */
+  }
+  return (globalThis.navigator?.language ?? 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+}
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Language>(detectLang);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, lang);
+    } catch {
+      /* ignore */
+    }
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const setLang = useCallback((next: Language) => setLangState(next), []);
+
+  const value = useMemo<I18nValue>(() => {
+    const dict = dictionaries[lang] ?? en;
+    const t = (path: string, vars?: Record<string, Var>) => {
+      const found = lookup(dict, path) ?? lookup(en, path);
+      if (Array.isArray(found)) return found.join(' ');
+      return fill(found ?? path, vars);
+    };
+    const tList = (path: string) => {
+      const found = lookup(dict, path) ?? lookup(en, path);
+      return Array.isArray(found) ? found : [found ?? path];
+    };
+    return {
+      lang,
+      setLang,
+      t,
+      tList,
+      dayNames: { short: dict.days.short, long: dict.days.long },
+      months: dict.months,
+    };
+  }, [lang, setLang]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n(): I18nValue {
+  const value = useContext(I18nContext);
+  if (!value) throw new Error('useI18n must be used inside <I18nProvider>');
+  return value;
+}

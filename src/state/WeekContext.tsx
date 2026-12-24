@@ -1,0 +1,813 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+  type ReactNode,
+} from 'react';
+import { repository } from '../lib/supabase';
+import { useAuth } from './AuthContext';
+import { useUI } from './UIContext';
+import { useI18n } from '../i18n';
+import {
+  makePlan,
+  type PlannerActivity,
+  type PlannerObligation,
+  type PlannerTask,
+} from '../lib/planner';
+import { addDays, durationMinutes, mondayOf, toMinutes, todayISO, weekDates } from '../lib/time';
+import type { TableName } from '../data/repository';
+import type { UnplacedItem } from '../types';
+import type {
+  Activity,
+  Goal,
+  ISODate,
+  Obligation,
+  PlanBlock,
+  Priority,
+  Profile,
+  Task,
+  Weekday,
+} from '../types';
+
+/** Section 5: "Add up to five goals". */
+export const MAX_GOALS = 5;
+
+type Row = { id: string; user_id?: string } & Record<string, unknown>;
+
+/** What the last run of the planner could not fit (section 13: "Too much to fit"). */
+export interface PlanReport {
+  madeAt: string;
+  unplaced: UnplacedItem[];
+}
+
+const reportKey = (userId: string, weekStart: ISODate) =>
+  `weekcoach.report.${userId}.${weekStart}`;
+
+export function readReport(userId: string, weekStart: ISODate): PlanReport | null {
+  try {
+    const raw = localStorage.getItem(reportKey(userId, weekStart));
+    return raw ? (JSON.parse(raw) as PlanReport) : null;
+  } catch {
+    return null;
+  }
+}
+
+interface WeekValue {
+  loading: boolean;
+  ready: boolean;
+  planning: boolean;
+  weekStart: ISODate;
+  dates: ISODate[];
+  today: ISODate;
+
+  profile: Profile | null;
+  obligations: Obligation[];
+  activities: Activity[];
+  goals: Goal[]; // goals of the week on screen
+  tasks: Task[]; // tasks that belong to those goals
+  blocks: PlanBlock[]; // plan blocks inside the week on screen
+  allBlocks: PlanBlock[]; // every block, used for the streak
+
+  setWeek(delta: number): void;
+  gotoThisWeek(): void;
+  reload(): Promise<void>;
+  saveProfile(patch: Partial<Omit<Profile, 'id'>>): Promise<void>;
+
+  saveObligation(input: {
+    id?: string;
+    title: string;
+    days: Weekday[];
+    start_time: string;
+    end_time: string;
+  }): Promise<boolean>;
+  removeObligation(id: string): Promise<void>;
+
+  saveActivity(input: {
+    id?: string;
+    title: string;
+    times_per_week: number;
+    duration_minutes: number;
+  }): Promise<boolean>;
+  removeActivity(id: string): Promise<void>;
+
+  saveGoal(input: { id?: string; title: string; priority: Priority }): Promise<boolean>;
+  removeGoal(id: string): Promise<void>;
+
+  saveTask(input: {
+    id?: string;
+    goal_id: string;
+    title: string;
+    duration_minutes: number;
+  }): Promise<boolean>;
+  removeTask(id: string): Promise<void>;
+
+  generatePlan(): Promise<void>;
+  planReport: PlanReport | null;
+  setBlockStatus(id: string, status: 'planned' | 'done'): Promise<void>;
+  moveBlock(id: string, date: ISODate): Promise<void>;
+  setBlockTimes(id: string, start: string, end: string): Promise<void>;
+  removeBlock(id: string): Promise<void>;
+  blocksOn(date: ISODate): PlanBlock[];
+
+  exportData(): void;
+  wipeEverything(): Promise<void>;
+}
+
+const WeekContext = createContext<WeekValue | null>(null);
+
+const emptyProfile = (userId: string): Profile => ({
+  id: userId,
+  name: '',
+  sleep_start: '23:00',
+  sleep_end: '06:30',
+  language: 'en',
+});
+
+export function WeekProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const { toast, online } = useUI();
+  const { t, tList, dayNames, lang, setLang } = useI18n();
+  const userId = user?.id ?? null;
+
+  const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [obligations, setObligations] = useState<Obligation[]>([]);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [allBlocks, setAllBlocks] = useState<PlanBlock[]>([]);
+  const [weekStart, setWeekStart] = useState<ISODate>(() => mondayOf(todayISO()));
+  const [planReport, setPlanReport] = useState<PlanReport | null>(null);
+  const adoptedLang = useRef(false);
+
+  const dates = useMemo(() => weekDates(weekStart), [weekStart]);
+  const today = todayISO();
+  const blocks = useMemo(
+    () => allBlocks.filter((block) => dates.includes(block.date)),
+    [allBlocks, dates],
+  );
+
+  const blocksOn = useCallback(
+    (date: ISODate) =>
+      allBlocks
+        .filter((block) => block.date === date)
+        .sort((a, b) => toMinutes(a.start_time) - toMinutes(b.start_time)),
+    [allBlocks],
+  );
+
+  /**
+   * Cloud mode needs internet before writing anything.
+   * Practice mode always works - it only touches this device (section 15).
+   */
+  const canWrite = useCallback(() => {
+    if (repository.kind === 'supabase' && !online) {
+      toast({ message: t('profile.offlineBanner'), tone: 'error', duration: 6000 });
+      return false;
+    }
+    return true;
+  }, [online, t, toast]);
+
+  /** Section 15: "Save failed: keep what the user typed and offer to try again." */
+  const saveFailed = useCallback(
+    (retry?: () => void) =>
+      toast({
+        message: t('profile.saveFailed'),
+        tone: 'error',
+        duration: 7000,
+        actionLabel: retry ? t('common.retry') : undefined,
+        onAction: retry,
+      }),
+    [t, toast],
+  );
+
+  const reload = useCallback(async () => {
+    if (!userId) return;
+    setLoading(true);
+    try {
+      const [nextProfile, storedObligations, storedActivities, allGoals, allTasks, storedBlocks] =
+        await Promise.all([
+          repository.getProfile(userId),
+          repository.list('obligations', userId),
+          repository.list('activities', userId),
+          repository.list('goals', userId),
+          repository.list('tasks', userId),
+          repository.list('plan_blocks', userId),
+        ]);
+      const weekGoals = allGoals.filter((goal) => goal.week_start === weekStart);
+      const goalIds = new Set(weekGoals.map((goal) => goal.id));
+      setProfile(nextProfile);
+      setObligations(storedObligations);
+      setActivities(storedActivities);
+      setGoals(weekGoals);
+      setTasks(allTasks.filter((task) => goalIds.has(task.goal_id)));
+      setAllBlocks(storedBlocks);
+      setPlanReport(readReport(userId, weekStart));
+      setReady(true);
+
+      // The saved profile decides the language, but only the first time.
+      if (!adoptedLang.current && nextProfile.language) {
+        adoptedLang.current = true;
+        if (nextProfile.language !== lang) setLang(nextProfile.language);
+      }
+    } catch {
+      // Keep whatever is already on screen and say what happened.
+      saveFailed(() => void reload());
+    } finally {
+      setLoading(false);
+    }
+  }, [userId, weekStart, saveFailed, lang, setLang]);
+
+  // A different week means a different planner report.
+  useEffect(() => {
+    if (userId) setPlanReport(readReport(userId, weekStart));
+  }, [userId, weekStart]);
+
+  useEffect(() => {
+    if (!userId) {
+      setProfile(null);
+      setObligations([]);
+      setActivities([]);
+      setGoals([]);
+      setTasks([]);
+      setAllBlocks([]);
+      setReady(false);
+      setLoading(false);
+      return;
+    }
+    void reload();
+  }, [userId, reload]);
+
+  /* ------------------------- account ------------------------- */
+  const saveProfile = useCallback(
+    async (patch: Partial<Omit<Profile, 'id'>>) => {
+      if (!userId || !canWrite()) return;
+      setProfile((current) => ({ ...(current ?? emptyProfile(userId)), ...patch }));
+      try {
+        setProfile(await repository.upsertProfile(userId, patch));
+        toast({ message: t('common.saved'), tone: 'success' });
+      } catch {
+        saveFailed(() => void saveProfile(patch));
+      }
+    },
+    [userId, canWrite, toast, t, saveFailed],
+  );
+
+  /* --------------------- undo for deletes -------------------- */
+  const restoreRows = useCallback(
+    async (rows: { table: TableName; row: Row }[]) => {
+      if (!userId) return;
+      try {
+        // Sorted so a parent (goal) is put back before its children (tasks, blocks).
+        const order: TableName[] = ['goals', 'tasks', 'obligations', 'activities', 'plan_blocks'];
+        const sorted = [...rows].sort((a, b) => order.indexOf(a.table) - order.indexOf(b.table));
+        for (const { table, row } of sorted) {
+          const { user_id: _dropUser, ...rest } = row;
+          void _dropUser;
+          await repository.insert(table, userId, rest as never);
+        }
+        await reload();
+        toast({ message: t('common.undone'), tone: 'success' });
+      } catch {
+        saveFailed();
+      }
+    },
+    [userId, reload, toast, t, saveFailed],
+  );
+
+  const undoableDelete = useCallback(
+    (message: string, rows: { table: TableName; row: Row }[]) =>
+      toast({
+        message,
+        actionLabel: t('common.undo'),
+        onAction: () => void restoreRows(rows),
+        duration: 7000,
+      }),
+    [toast, t, restoreRows],
+  );
+
+  /* -------------------------- duties ------------------------- */
+  const saveObligation = useCallback<WeekValue['saveObligation']>(
+    async (input) => {
+      if (!userId || !canWrite()) return false;
+      const payload = {
+        title: input.title.trim(),
+        days: input.days,
+        start_time: input.start_time,
+        end_time: input.end_time,
+      };
+      try {
+        if (input.id) await repository.update('obligations', input.id, payload);
+        else await repository.insert('obligations', userId, payload);
+        await reload();
+        toast({ message: t('common.saved'), tone: 'success' });
+        return true;
+      } catch {
+        saveFailed(() => void saveObligation(input));
+        return false;
+      }
+    },
+    [userId, canWrite, reload, toast, t, saveFailed],
+  );
+
+  const removeObligation = useCallback(
+    async (id: string) => {
+      if (!userId || !canWrite()) return;
+      const gone = obligations.find((item) => item.id === id);
+      if (!gone) return;
+      const related = allBlocks.filter((block) => block.source_id === id);
+      try {
+        if (related.length) await repository.removeMany('plan_blocks', related.map((b) => b.id));
+        await repository.remove('obligations', id);
+        await reload();
+        undoableDelete(t('setup.deletedDuty'), [
+          { table: 'obligations', row: gone as unknown as Row },
+          ...related.map((row) => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
+        ]);
+      } catch {
+        saveFailed(() => void removeObligation(id));
+      }
+    },
+    [userId, canWrite, obligations, allBlocks, reload, undoableDelete, t, saveFailed],
+  );
+
+  /* ------------------------ enjoyables ----------------------- */
+  const saveActivity = useCallback<WeekValue['saveActivity']>(
+    async (input) => {
+      if (!userId || !canWrite()) return false;
+      const payload = {
+        title: input.title.trim(),
+        times_per_week: Math.max(1, Math.min(7, Math.round(input.times_per_week) || 1)),
+        duration_minutes: Math.max(5, Math.round(input.duration_minutes) || 30),
+      };
+      try {
+        if (input.id) await repository.update('activities', input.id, payload);
+        else await repository.insert('activities', userId, payload);
+        await reload();
+        toast({ message: t('common.saved'), tone: 'success' });
+        return true;
+      } catch {
+        saveFailed(() => void saveActivity(input));
+        return false;
+      }
+    },
+    [userId, canWrite, reload, toast, t, saveFailed],
+  );
+
+  const removeActivity = useCallback(
+    async (id: string) => {
+      if (!userId || !canWrite()) return;
+      const gone = activities.find((item) => item.id === id);
+      if (!gone) return;
+      const related = allBlocks.filter((block) => block.source_id === id);
+      try {
+        if (related.length) await repository.removeMany('plan_blocks', related.map((b) => b.id));
+        await repository.remove('activities', id);
+        await reload();
+        undoableDelete(t('setup.deletedEnjoy'), [
+          { table: 'activities', row: gone as unknown as Row },
+          ...related.map((row) => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
+        ]);
+      } catch {
+        saveFailed(() => void removeActivity(id));
+      }
+    },
+    [userId, canWrite, activities, allBlocks, reload, undoableDelete, t, saveFailed],
+  );
+
+  /* --------------------------- goals ------------------------- */
+  const saveGoal = useCallback<WeekValue['saveGoal']>(
+    async (input) => {
+      if (!userId || !canWrite()) return false;
+      if (!input.id && goals.length >= MAX_GOALS) {
+        toast({ message: t('goals.limitReached'), tone: 'error', duration: 6000 });
+        return false;
+      }
+      const payload = {
+        title: input.title.trim(),
+        priority: input.priority,
+        week_start: weekStart,
+      };
+      try {
+        if (input.id) await repository.update('goals', input.id, payload);
+        else await repository.insert('goals', userId, payload);
+        await reload();
+        toast({ message: t('common.saved'), tone: 'success' });
+        return true;
+      } catch {
+        saveFailed(() => void saveGoal(input));
+        return false;
+      }
+    },
+    [userId, canWrite, goals.length, weekStart, reload, toast, t, saveFailed],
+  );
+
+  const removeGoal = useCallback(
+    async (id: string) => {
+      if (!userId || !canWrite()) return;
+      const goal = goals.find((item) => item.id === id);
+      if (!goal) return;
+      const itsTasks = tasks.filter((task) => task.goal_id === id);
+      const taskIds = new Set(itsTasks.map((task) => task.id));
+      const itsBlocks = allBlocks.filter((block) => taskIds.has(block.source_id));
+      try {
+        if (itsBlocks.length) await repository.removeMany('plan_blocks', itsBlocks.map((b) => b.id));
+        if (itsTasks.length) await repository.removeMany('tasks', itsTasks.map((task) => task.id));
+        await repository.remove('goals', id);
+        await reload();
+        undoableDelete(t('goals.deletedGoal'), [
+          { table: 'goals', row: goal as unknown as Row },
+          ...itsTasks.map((row) => ({ table: 'tasks' as const, row: row as unknown as Row })),
+          ...itsBlocks.map((row) => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
+        ]);
+      } catch {
+        saveFailed(() => void removeGoal(id));
+      }
+    },
+    [userId, canWrite, goals, tasks, allBlocks, reload, undoableDelete, t, saveFailed],
+  );
+
+  /* --------------------------- tasks ------------------------- */
+  const saveTask = useCallback<WeekValue['saveTask']>(
+    async (input) => {
+      if (!userId || !canWrite()) return false;
+      const payload = {
+        goal_id: input.goal_id,
+        title: input.title.trim(),
+        duration_minutes: Math.max(5, Math.round(input.duration_minutes) || 30),
+      };
+      try {
+        if (input.id) await repository.update('tasks', input.id, payload);
+        else await repository.insert('tasks', userId, payload);
+        await reload();
+        toast({ message: t('common.saved'), tone: 'success' });
+        return true;
+      } catch {
+        saveFailed(() => void saveTask(input));
+        return false;
+      }
+    },
+    [userId, canWrite, reload, toast, t, saveFailed],
+  );
+
+  const removeTask = useCallback(
+    async (id: string) => {
+      if (!userId || !canWrite()) return;
+      const task = tasks.find((item) => item.id === id);
+      if (!task) return;
+      const itsBlocks = allBlocks.filter((block) => block.source_id === id);
+      try {
+        if (itsBlocks.length) await repository.removeMany('plan_blocks', itsBlocks.map((b) => b.id));
+        await repository.remove('tasks', id);
+        await reload();
+        undoableDelete(t('goals.deletedTask'), [
+          { table: 'tasks', row: task as unknown as Row },
+          ...itsBlocks.map((row) => ({ table: 'plan_blocks' as const, row: row as unknown as Row })),
+        ]);
+      } catch {
+        saveFailed(() => void removeTask(id));
+      }
+    },
+    [userId, canWrite, tasks, allBlocks, reload, undoableDelete, t, saveFailed],
+  );
+
+  /* ------------------------- the planner --------------------- */
+  const generatePlan = useCallback(async () => {
+    if (!userId || !profile || !canWrite()) return;
+    if (obligations.length === 0 && goals.length === 0 && activities.length === 0) {
+      toast({ message: t('plan.nothingToPlan'), tone: 'info', duration: 6000 });
+      return;
+    }
+
+    setPlanning(true);
+    const planObligations: PlannerObligation[] = obligations.map((item) => ({
+      id: item.id,
+      title: item.title,
+      days: item.days,
+      start_time: item.start_time,
+      end_time: item.end_time,
+    }));
+    const priorityById = new Map(goals.map((goal) => [goal.id, Number(goal.priority)]));
+    const planTasks: PlannerTask[] = tasks.map((task) => ({
+      id: task.id,
+      goal_id: task.goal_id,
+      title: task.title,
+      duration_minutes: task.duration_minutes,
+      priority: priorityById.get(task.goal_id) ?? 2,
+    }));
+    const planActivities: PlannerActivity[] = activities.map((item) => ({
+      id: item.id,
+      title: item.title,
+      times_per_week: item.times_per_week,
+      duration_minutes: item.duration_minutes,
+    }));
+
+    const result = makePlan({
+      weekStart,
+      sleepStart: profile.sleep_start,
+      sleepEnd: profile.sleep_end,
+      obligations: planObligations,
+      tasks: planTasks,
+      activities: planActivities,
+      existing: blocks,
+    });
+
+    /* Section 13: a new plan keeps the blocks you finished or moved by hand. */
+    const replaceable = blocks.filter((block) => block.status === 'planned' && !block.moved);
+    try {
+      if (replaceable.length) {
+        await repository.removeMany('plan_blocks', replaceable.map((block) => block.id));
+      }
+      if (result.blocks.length) {
+        await repository.insertMany(
+          'plan_blocks',
+          userId,
+          result.blocks.map((block) => ({ ...block, status: 'planned' as const, moved: false })),
+        );
+      }
+      await reload();
+      const report: PlanReport = { madeAt: new Date().toISOString(), unplaced: result.unplaced };
+      setPlanReport(report);
+      try {
+        localStorage.setItem(reportKey(userId, weekStart), JSON.stringify(report));
+      } catch {
+        /* the report is a helper, not the data itself */
+      }
+      toast({
+        message: result.blocks.length
+          ? t('plan.successToast', { n: result.blocks.length })
+          : t('plan.nothingNew'),
+        tone: result.blocks.length ? 'success' : 'info',
+        duration: 6000,
+      });
+      if (result.unplaced.length) {
+        toast({ message: t('plan.unplacedTitle') + ' · ' + result.unplaced.length, tone: 'error', duration: 7000 });
+      }
+    } catch {
+      saveFailed(() => void generatePlan());
+    } finally {
+      setPlanning(false);
+    }
+  }, [
+    userId,
+    profile,
+    canWrite,
+    obligations,
+    goals,
+    activities,
+    tasks,
+    weekStart,
+    blocks,
+    reload,
+    toast,
+    t,
+    saveFailed,
+  ]);
+
+  /* ------------------------ plan blocks ---------------------- */
+  const setBlockStatus = useCallback(
+    async (id: string, status: 'planned' | 'done') => {
+      if (!userId || !canWrite()) return;
+      const before = allBlocks.find((block) => block.id === id);
+      if (!before) return;
+      setAllBlocks((list) => list.map((block) => (block.id === id ? { ...block, status } : block)));
+      try {
+        await repository.update('plan_blocks', id, { status });
+        if (status === 'done') {
+          const lines = tList('today.celebrate');
+          toast({
+            message: lines[Math.floor(Math.random() * lines.length)] ?? t('common.done'),
+            tone: 'success',
+            duration: 2600,
+          });
+        }
+      } catch {
+        setAllBlocks((list) => list.map((block) => (block.id === id ? before : block)));
+        saveFailed(() => void setBlockStatus(id, status));
+      }
+    },
+    [userId, canWrite, allBlocks, tList, t, toast, saveFailed],
+  );
+
+  const moveBlock = useCallback(
+    async (id: string, date: ISODate) => {
+      if (!userId || !canWrite()) return;
+      const block = allBlocks.find((item) => item.id === id);
+      if (!block || block.date === date) return;
+      try {
+        await repository.update('plan_blocks', id, { date, moved: true });
+        setAllBlocks((list) =>
+          list.map((item) => (item.id === id ? { ...item, date, moved: true } : item)),
+        );
+        toast({
+          message: t('plan.movedTo', { day: dayNames.long[mondayWeekday(date)] ?? date }),
+          tone: 'success',
+          actionLabel: t('common.undo'),
+          onAction: () =>
+            void restoreRows([{ table: 'plan_blocks', row: block as unknown as Row }]),
+        });
+      } catch {
+        saveFailed(() => void moveBlock(id, date));
+      }
+    },
+    [userId, canWrite, allBlocks, toast, t, dayNames, restoreRows, saveFailed],
+  );
+
+  const setBlockTimes = useCallback(
+    async (id: string, start: string, end: string) => {
+      if (!userId || !canWrite()) return;
+      const block = allBlocks.find((item) => item.id === id);
+      if (!block) return;
+      const patch = { start_time: start, end_time: end, moved: true };
+      setAllBlocks((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+      try {
+        await repository.update('plan_blocks', id, patch);
+        const startMin = toMinutes(start);
+        const endMin = toMinutes(end) <= toMinutes(start) ? toMinutes(end) + 1440 : toMinutes(end);
+        const clashes = blocks.some(
+          (item) =>
+            item.id !== id &&
+            item.date === block.date &&
+            toMinutes(item.start_time) < endMin &&
+            startMin < toMinutes(item.end_time),
+        );
+        toast({
+          message: clashes ? t('plan.overlapWarn') : t('common.saved'),
+          tone: clashes ? 'error' : 'success',
+          duration: clashes ? 7000 : 2600,
+        });
+      } catch {
+        setAllBlocks((list) => list.map((item) => (item.id === id ? block : item)));
+        saveFailed(() => void setBlockTimes(id, start, end));
+      }
+    },
+    [userId, canWrite, allBlocks, blocks, toast, t, saveFailed],
+  );
+
+  const removeBlock = useCallback(
+    async (id: string) => {
+      if (!userId || !canWrite()) return;
+      const gone = allBlocks.find((block) => block.id === id);
+      if (!gone) return;
+      setAllBlocks((list) => list.filter((block) => block.id !== id));
+      try {
+        await repository.remove('plan_blocks', id);
+        undoableDelete(t('plan.deletedBlock'), [
+          { table: 'plan_blocks', row: gone as unknown as Row },
+        ]);
+      } catch {
+        setAllBlocks((list) => [...list, gone]);
+        saveFailed(() => void removeBlock(id));
+      }
+    },
+    [userId, canWrite, allBlocks, undoableDelete, t, saveFailed],
+  );
+
+  /* ----------------------- account tools --------------------- */
+  const exportData = useCallback(() => {
+    const payload = {
+      app: 'WeekCoach',
+      version: 1,
+      exported_at: new Date().toISOString(),
+      data: { profile, obligations, activities, goals, tasks, plan_blocks: allBlocks },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `weekcoach-${today}.json`;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    toast({ message: t('profile.exportDone'), tone: 'success' });
+  }, [profile, obligations, activities, goals, tasks, allBlocks, today, toast, t]);
+
+  const wipeEverything = useCallback(async () => {
+    if (!userId) return;
+    try {
+      await repository.deleteAccount(userId);
+    } catch {
+      // Rows are gone even when the project does not allow deleting the account.
+      try {
+        await repository.clearAllTables(userId);
+      } catch {
+        saveFailed();
+        return;
+      }
+    }
+    setProfile(null);
+    setObligations([]);
+    setActivities([]);
+    setGoals([]);
+    setTasks([]);
+    setAllBlocks([]);
+    setReady(false);
+    toast({ message: t('profile.deleted'), tone: 'info', duration: 6000 });
+  }, [userId, toast, t, saveFailed]);
+
+  /* -------------------------- week nav ----------------------- */
+  const setWeek = useCallback(
+    (delta: number) => setWeekStart((current) => addDays(current, delta * 7)),
+    [],
+  );
+  const gotoThisWeek = useCallback(() => setWeekStart(mondayOf(todayISO())), []);
+
+  const value = useMemo<WeekValue>(
+    () => ({
+      loading,
+      ready,
+      planning,
+      weekStart,
+      dates,
+      today,
+      profile,
+      obligations,
+      activities,
+      goals,
+      tasks,
+      blocks,
+      allBlocks,
+      planReport,
+      setWeek,
+      gotoThisWeek,
+      reload,
+      saveProfile,
+      saveObligation,
+      removeObligation,
+      saveActivity,
+      removeActivity,
+      saveGoal,
+      removeGoal,
+      saveTask,
+      removeTask,
+      generatePlan,
+      setBlockStatus,
+      moveBlock,
+      setBlockTimes,
+      removeBlock,
+      blocksOn,
+      exportData,
+      wipeEverything,
+    }),
+    [
+      loading,
+      ready,
+      planning,
+      weekStart,
+      dates,
+      today,
+      profile,
+      obligations,
+      activities,
+      goals,
+      tasks,
+      blocks,
+      allBlocks,
+      planReport,
+      setWeek,
+      gotoThisWeek,
+      reload,
+      saveProfile,
+      saveObligation,
+      removeObligation,
+      saveActivity,
+      removeActivity,
+      saveGoal,
+      removeGoal,
+      saveTask,
+      removeTask,
+      generatePlan,
+      setBlockStatus,
+      moveBlock,
+      setBlockTimes,
+      removeBlock,
+      blocksOn,
+      exportData,
+      wipeEverything,
+    ],
+  );
+
+  return <WeekContext.Provider value={value}>{children}</WeekContext.Provider>;
+}
+
+/** 0 = Monday ... 6 = Sunday, without touching timezones. */
+function mondayWeekday(iso: ISODate): number {
+  return (new Date(`${iso}T00:00:00`).getDay() + 6) % 7;
+}
+
+export function useWeek(): WeekValue {
+  const value = useContext(WeekContext);
+  if (!value) throw new Error('useWeek must be used inside <WeekProvider>');
+  return value;
+}
+
+/** Length of a stored block, correct even when it passes midnight. */
+export function blockMinutes(block: PlanBlock): number {
+  return durationMinutes(block.start_time, block.end_time);
+}
