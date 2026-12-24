@@ -131,20 +131,19 @@ export function PlanScreen() {
           </div>
         </div>
 
-        {/* One main action on each screen (section 7) */}
-        <button
-          type="button"
-          className="btn btn-primary mt-4 w-full sm:w-auto"
-          disabled={planning || !hasSource}
-          onClick={() => void generatePlan()}
-        >
-          {planning ? (
-            <Info size={20} aria-hidden className="animate-spin" />
-          ) : (
-            <Sparkles size={20} aria-hidden />
-          )}
-          {planning ? t('plan.making') : planned > 0 ? t('plan.remake') : t('plan.make')}
-        </button>
+        {/* One main action per screen: while the week is empty the invitation
+            lives in the panel below instead, so the button is not doubled. */}
+        {planned > 0 ? (
+          <button
+            type="button"
+            className="btn btn-primary mt-4 w-full sm:w-auto"
+            disabled={planning}
+            onClick={() => void generatePlan()}
+          >
+            {planning ? <Info size={20} aria-hidden className="animate-spin" /> : <Sparkles size={20} aria-hidden />}
+            {planning ? t('plan.making') : t('plan.remake')}
+          </button>
+        ) : null}
         <p className="mt-2 text-sm text-muted">{t('plan.keptNote')}</p>
       </header>
 
@@ -207,21 +206,24 @@ export function PlanScreen() {
       {planned === 0 ? (
         <EmptyState
           icon={<CalendarDays size={22} aria-hidden />}
-          title={t('plan.empty')}
-          body={t('plan.keptNote')}
+          title={hasSource ? t('plan.empty') : t('plan.nothingToPlan')}
+          body={hasSource ? t('plan.keptNote') : t('setup.intro')}
           action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Link to="/setup" className="btn btn-quiet">
-                {t('profile.editSetup')}
-              </Link>
-              <Link to="/goals" className="btn btn-quiet">
-                {t('goals.title')}
-              </Link>
+            hasSource ? (
               <button type="button" className="btn btn-primary" onClick={() => void generatePlan()}>
                 <Sparkles size={20} aria-hidden />
                 {t('plan.make')}
               </button>
-            </div>
+            ) : (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link to="/setup" className="btn btn-primary">
+                  {t('setup.dutyTitle')}
+                </Link>
+                <Link to="/goals" className="btn btn-quiet">
+                  {t('goals.title')}
+                </Link>
+              </div>
+            )
           }
         />
       ) : (

@@ -11,7 +11,7 @@ import {
 import { repository } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import { useUI } from './UIContext';
-import { useI18n } from '../i18n';
+import { languageChosen, useI18n } from '../i18n';
 import {
   makePlan,
   type PlannerActivity,
@@ -210,10 +210,11 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       setPlanReport(readReport(userId, weekStart));
       setReady(true);
 
-      // The saved profile decides the language, but only the first time.
+      // A returning user gets the language saved on their account - but never
+      // over a language this person already picked on this device.
       if (!adoptedLang.current && nextProfile.language) {
         adoptedLang.current = true;
-        if (nextProfile.language !== lang) setLang(nextProfile.language);
+        if (!languageChosen() && nextProfile.language !== lang) setLang(nextProfile.language);
       }
     } catch {
       // Keep whatever is already on screen and say what happened.

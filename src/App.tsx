@@ -1,4 +1,4 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { Toaster } from './components/Toaster';
 import { SignInScreen } from './screens/SignIn';
@@ -30,8 +30,7 @@ function Splash({ label }: { label: string }) {
 /** The five tabs, inside the shell. First-run people see Welcome first. */
 function Shell() {
   const { welcomed } = useAuth();
-  const location = useLocation();
-  if (!welcomed && location.pathname !== '/setup') {
+  if (!welcomed) {
     return <Navigate to="/welcome" replace />;
   }
   return (

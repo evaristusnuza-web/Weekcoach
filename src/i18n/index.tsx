@@ -50,6 +50,15 @@ interface I18nValue {
 
 const I18nContext = createContext<I18nValue | null>(null);
 
+/** true when the person picked a language inside the app (not just the browser default) */
+export function languageChosen(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === 'en' || localStorage.getItem(STORAGE_KEY) === 'fr';
+  } catch {
+    return false;
+  }
+}
+
 function detectLang(): Language {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -64,15 +73,20 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(detectLang);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, lang);
-    } catch {
-      /* ignore */
-    }
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const setLang = useCallback((next: Language) => setLangState(next), []);
+  // Writing the key is what marks "this person chose a language".
+  // Without that mark, a fresh profile's default language would overwrite the
+  // browser language on the first run.
+  const setLang = useCallback((next: Language) => {
+    setLangState(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const value = useMemo<I18nValue>(() => {
     const dict = dictionaries[lang] ?? en;

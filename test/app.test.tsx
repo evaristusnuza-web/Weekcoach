@@ -1,0 +1,102 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { HashRouter } from 'react-router-dom';
+import App from '../src/App';
+import { AuthProvider } from '../src/state/AuthContext';
+import { WeekProvider } from '../src/state/WeekContext';
+import { UIProvider } from '../src/state/UIContext';
+import { I18nProvider } from '../src/i18n';
+import { PRACTICE_USER_ID, repository } from '../src/lib/supabase';
+
+/**
+ * These tests click through the app the way a person does.
+ * No cloud keys exist while testing, so the app runs in practice mode and every
+ * test starts from an empty store.
+ */
+function AppUnderTest() {
+  return (
+    <I18nProvider>
+      <UIProvider>
+        <AuthProvider>
+          <HashRouter>
+            <WeekProvider>
+              <App />
+            </WeekProvider>
+          </HashRouter>
+        </AuthProvider>
+      </UIProvider>
+    </I18nProvider>
+  );
+}
+
+const text = (pattern: RegExp) => screen.queryAllByText(pattern);
+
+afterEach(cleanup);
+
+beforeEach(async () => {
+  window.location.hash = ''; // the router keeps its place between tests otherwise
+  localStorage.clear();
+  await repository.deleteAccount(PRACTICE_USER_ID);
+});
+
+describe('first run', () => {
+  it('shows the welcome screen with the promise and a start button', async () => {
+    render(<AppUnderTest />);
+    await screen.findByRole('heading', { name: /Welcome to WeekCoach/i });
+    expect(text(/Plan your week, grow your discipline/i).length).toBeGreaterThan(0);
+    expect(text(/Put WeekCoach on your home screen/i).length).toBeGreaterThan(0);
+  });
+});
+
+describe('setup and the planner', () => {
+  it('adds example duties, then builds a week that respects sleep hours', async () => {
+    render(<AppUnderTest />);
+    fireEvent.click(await screen.findByRole('button', { name: /Set up my week/i }));
+    await screen.findByText(/Three short steps/i);
+
+    // step 1 -> step 2 (duties)
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Use a student example/i }));
+    await waitFor(() => expect(text(/^Classes$/).length).toBeGreaterThan(0));
+    expect(text(/^Library$/).length).toBeGreaterThan(0);
+
+    // step 2 -> step 3 (things you enjoy)
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    await screen.findByText(/Things you enjoy/i);
+    fireEvent.click(screen.getByRole('button', { name: /Add something you enjoy/i }));
+    fireEvent.change(screen.getByLabelText(/Name/i), { target: { value: 'Guitar' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save/i }));
+    await waitFor(() => expect(text(/^Guitar$/).length).toBeGreaterThan(0));
+
+    // straight to the week screen, then make the plan
+    fireEvent.click(screen.getByRole('button', { name: /Skip for now/i }));
+    const make = await screen.findByRole('button', { name: /Make my plan/i });
+    fireEvent.click(make);
+
+    // duty blocks are placed with the times the example uses
+    await waitFor(() => expect(text(/08:00 . 13:00/).length).toBeGreaterThan(0), { timeout: 4000 });
+
+    // no block is planned during sleep hours (23:00 -> 06:30 by default)
+    expect(text(/^23:30 /).length).toBe(0);
+
+    // the day columns are there
+    expect(text(/^Monday$/).length).toBeGreaterThan(0);
+    expect(text(/^Sunday$/).length).toBeGreaterThan(0);
+  });
+
+  it('keeps an empty week friendly instead of showing a broken screen', async () => {
+    render(<AppUnderTest />);
+    fireEvent.click(await screen.findByRole('button', { name: /Take me to my week/i }));
+    await screen.findByText(/Your week is not planned yet/i);
+    expect(text(/Make my plan/i).length).toBeGreaterThan(0);
+  });
+});
+
+describe('french version', () => {
+  it('renders the same screens with French words', async () => {
+    localStorage.setItem('weekcoach.language', 'fr');
+    render(<AppUnderTest />);
+    await screen.findByRole('heading', { name: /Bienvenue dans WeekCoach/i });
+    expect(text(/Préparer ma semaine/i).length).toBeGreaterThan(0);
+  });
+});

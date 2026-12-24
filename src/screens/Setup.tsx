@@ -387,14 +387,16 @@ export function SetupScreen() {
             )}
 
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-brand"
-                onClick={() => setDutyDraft({ title: '', days: [0], start_time: '08:00', end_time: '09:00' })}
-              >
-                <Plus size={20} aria-hidden />
-                {t('setup.addDuty')}
-              </button>
+              {obligations.length > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn-brand"
+                  onClick={() => setDutyDraft({ title: '', days: [0], start_time: '08:00', end_time: '09:00' })}
+                >
+                  <Plus size={20} aria-hidden />
+                  {t('setup.addDuty')}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-quiet"
@@ -485,14 +487,16 @@ export function SetupScreen() {
             )}
 
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-brand"
-                onClick={() => setEnjoyDraft({ title: '', times_per_week: 2, duration_minutes: 60 })}
-              >
-                <Plus size={20} aria-hidden />
-                {t('setup.addEnjoy')}
-              </button>
+              {activities.length > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn-brand"
+                  onClick={() => setEnjoyDraft({ title: '', times_per_week: 2, duration_minutes: 60 })}
+                >
+                  <Plus size={20} aria-hidden />
+                  {t('setup.addEnjoy')}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-quiet"
