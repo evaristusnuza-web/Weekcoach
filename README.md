@@ -114,7 +114,7 @@ Tune the rules at the top of the file: `DEFAULT_GAP` (15) and `DEFAULT_DAILY_RES
 
 ## 5. Check it works by hand
 
-`npm test` runs 29 automatic checks. For the full click-through list, open
+`npm test` runs 30 automatic checks. For the full click-through list, open
 **[docs/TESTING.md](docs/TESTING.md)** — it is the checklist from section 10 of the
 product document (empty week, very full week, overlaps, closing the app, offline, phone).
 

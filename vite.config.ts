@@ -8,6 +8,9 @@ import tailwindcss from '@tailwindcss/vite';
 // `npm run build` -> check the types and create the files for the internet
 // `npm test`      -> run the automatic tests for the planner
 export default defineConfig({
+  // Relative paths, so the built site works at the root of a domain and inside a folder
+  // (for example GitHub Pages at https://you.github.io/weekcoach/).
+  base: './',
   plugins: [react(), tailwindcss()],
   server: {
     host: true, // listen on all interfaces so a phone on the same wifi can open it

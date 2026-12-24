@@ -6,7 +6,7 @@ Give this to the 5–10 testers in section 10 of the product document.
 ## Automatic checks
 
 ```bash
-npm test        # 29 checks: planner 14, repository 6, progress/time 5, click-through UI 4
+npm test        # 30 checks: planner 14, repository 6, progress/time 5, screens 5
 npm run build   # types are correct and the site compiles
 ```
 

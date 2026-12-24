@@ -20,6 +20,7 @@ import { UIProvider } from './state/UIContext';
 import { I18nProvider } from './i18n';
 import { registerServiceWorker } from './lib/pwa';
 
+// The offline file lives next to index.html, so a folder on the same host is enough.
 registerServiceWorker();
 
 createRoot(document.getElementById('root') as HTMLElement).render(
