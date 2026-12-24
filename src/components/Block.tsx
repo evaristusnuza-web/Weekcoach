@@ -14,7 +14,7 @@ import {
 import { Modal } from './Modal';
 import { TimeField, timeRangeError } from './Field';
 import { useI18n } from '../i18n';
-import { durationMinutes, formatDuration, friendlyDate, toMinutes, weekDates } from '../lib/time';
+import { durationMinutes, formatDuration, toMinutes, weekDates } from '../lib/time';
 import type { BlockType, ISODate, PlanBlock } from '../types';
 
 /**
@@ -71,7 +71,7 @@ export function BlockCard({
   onDelete?(): void;
   showDate?: boolean;
 }) {
-  const { t, dayNames, months } = useI18n();
+  const { t, dayLabel } = useI18n();
   const done = block.status === 'done';
   const meta = blockMeta[block.type];
   const Icon = meta.icon;
@@ -111,11 +111,7 @@ export function BlockCard({
               {block.start_time} – {block.end_time}
             </span>
             <span className="text-sm text-muted">{formatDuration(minutes)}</span>
-            {showDate ? (
-              <span className="text-sm text-muted">
-                {friendlyDate(block.date, { shortDays: dayNames.short, months })}
-              </span>
-            ) : null}
+            {showDate ? <span className="text-sm text-muted">{dayLabel(block.date)}</span> : null}
           </span>
           <span className={`mt-0.5 block text-base ${done ? 'line-through opacity-70' : ''}`}>
             {block.title}
@@ -180,18 +176,15 @@ export function BlockCard({
 export function MoveBlockDialog({
   block,
   weekStart,
-  today,
   onPick,
   onClose,
 }: {
   block: PlanBlock | null;
   weekStart: ISODate;
-  today: ISODate;
   onPick(date: ISODate): void;
   onClose(): void;
 }) {
-  const { t, dayNames, months } = useI18n();
-  const names = { shortDays: dayNames.short, months };
+  const { t, dayNames, dayLabel } = useI18n();
   return (
     <Modal open={Boolean(block)} title={t('plan.moveTo')} onClose={onClose}>
       <div className="grid gap-2">
@@ -208,10 +201,10 @@ export function MoveBlockDialog({
           >
             <span>
               <span className="font-semibold">{dayNames.long[index]}</span>
-              <span className="ml-2 text-sm text-muted">{friendlyDate(date, names, today)}</span>
+              <span className="ml-2 text-sm text-muted">{dayLabel(date)}</span>
             </span>
             {date === block?.date ? (
-              <span className="text-sm text-muted">{t('common.done')}</span>
+              <span className="pill bg-surface-2 text-muted">{t('plan.currentDay')}</span>
             ) : null}
           </button>
         ))}

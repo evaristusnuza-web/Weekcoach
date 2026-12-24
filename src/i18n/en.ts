@@ -206,6 +206,7 @@ export const en = {
     successToast: 'Plan made: {n} blocks placed.',
     nothingNew: 'Nothing new to place. Your week already has everything.',
     otherDuty: 'another duty',
+    currentDay: 'It is here now',
     overlapWarn: 'Two blocks now share the same time. Move one of them.',
   },
   today: {

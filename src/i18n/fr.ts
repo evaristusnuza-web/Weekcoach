@@ -212,6 +212,7 @@ export const fr: typeof en = {
     successToast: 'Plan créé : {n} blocs placés.',
     nothingNew: 'Rien de nouveau à placer. Ta semaine est complète.',
     otherDuty: 'une autre obligation',
+    currentDay: 'Il est déjà ici',
     overlapWarn: 'Deux blocs partagent la même heure. Déplace-en un.',
   },
   today: {

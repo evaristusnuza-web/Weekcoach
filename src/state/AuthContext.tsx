@@ -30,6 +30,8 @@ interface AuthValue {
   resetPassword(email: string): Promise<AuthIssue | null>;
   setNewPassword(password: string): Promise<AuthIssue | null>;
   endRecovery(): void;
+  /** Used after "delete my account", so the person sees Welcome again. */
+  resetWelcome(): void;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -169,6 +171,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const endRecovery = useCallback(() => setRecovering(false), []);
 
+  const resetWelcome = useCallback(() => {
+    try {
+      if (user) localStorage.removeItem(welcomeKey(user.id));
+    } catch {
+      /* ignore */
+    }
+    setWelcomed(false);
+  }, [user]);
+
   const resetPassword = useCallback(async (email: string): Promise<AuthIssue | null> => {
     const clean = email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(clean)) return 'invalid';
@@ -200,6 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resetPassword,
       setNewPassword,
       endRecovery,
+      resetWelcome,
     }),
     [
       loading,
@@ -213,6 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resetPassword,
       setNewPassword,
       endRecovery,
+      resetWelcome,
     ],
   );
 

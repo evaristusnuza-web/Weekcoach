@@ -5,7 +5,13 @@ import type { Goal, PlanBlock, Task } from '../src/types';
 
 const MONDAY = '2026-12-21';
 const dates = weekDates(MONDAY);
-const goal: Goal = { id: 'g1', user_id: 'u1', week_start: MONDAY, title: 'Revise maths', priority: 1 };
+const goal: Goal = {
+  id: 'g1',
+  user_id: 'u1',
+  week_start: MONDAY,
+  title: 'Revise maths',
+  priority: 1,
+};
 const tasks: Task[] = [
   { id: 't1', user_id: 'u1', goal_id: 'g1', title: 'Algebra', duration_minutes: 60 },
   { id: 't2', user_id: 'u1', goal_id: 'g1', title: 'Geometry', duration_minutes: 60 },
@@ -62,7 +68,9 @@ describe('progress numbers (section 13)', () => {
   it('finds the best run ever', () => {
     const done = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-25', '2026-12-26'];
     expect(bestStreak(done)).toBe(3);
-    expect(doneDatesOf([block({ status: 'done' }), block({ id: 'z', status: 'planned' })])).toEqual([MONDAY]);
+    expect(doneDatesOf([block({ status: 'done' }), block({ id: 'z', status: 'planned' })])).toEqual(
+      [MONDAY],
+    );
   });
 });
 

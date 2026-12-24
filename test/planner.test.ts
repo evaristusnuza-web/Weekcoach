@@ -26,8 +26,14 @@ interface AnyBlock {
 /** True when two blocks on the same day share a minute. */
 function overlaps(a: AnyBlock, b: AnyBlock) {
   if (a.date !== b.date) return false;
-  const aEnd = toMinutes(a.end_time) <= toMinutes(a.start_time) ? toMinutes(a.end_time) + 1440 : toMinutes(a.end_time);
-  const bEnd = toMinutes(b.end_time) <= toMinutes(b.start_time) ? toMinutes(b.end_time) + 1440 : toMinutes(b.end_time);
+  const aEnd =
+    toMinutes(a.end_time) <= toMinutes(a.start_time)
+      ? toMinutes(a.end_time) + 1440
+      : toMinutes(a.end_time);
+  const bEnd =
+    toMinutes(b.end_time) <= toMinutes(b.start_time)
+      ? toMinutes(b.end_time) + 1440
+      : toMinutes(b.end_time);
   return toMinutes(a.start_time) < bEnd && toMinutes(b.start_time) < aEnd;
 }
 
@@ -50,9 +56,9 @@ describe('the planner places the week in the right order', () => {
         ],
       }),
     );
-    const duties = out.blocks.filter((block) => block.type === 'obligation');
+    const duties = out.blocks.filter(block => block.type === 'obligation');
     expect(duties).toHaveLength(2);
-    expect(duties.map((block) => block.date).sort()).toEqual([MONDAY, addDays(MONDAY, 2)]);
+    expect(duties.map(block => block.date).sort()).toEqual([MONDAY, addDays(MONDAY, 2)]);
     expect(duties[0].start_time).toBe('08:00');
     expect(duties[0].end_time).toBe('12:00');
   });
@@ -61,7 +67,13 @@ describe('the planner places the week in the right order', () => {
     const out = makePlan(
       input({
         obligations: [
-          { id: 'o1', title: 'Work', days: [0, 1, 2, 3, 4], start_time: '08:00', end_time: '17:00' },
+          {
+            id: 'o1',
+            title: 'Work',
+            days: [0, 1, 2, 3, 4],
+            start_time: '08:00',
+            end_time: '17:00',
+          },
         ],
         activities: [{ id: 'a1', title: 'Football', times_per_week: 5, duration_minutes: 60 }],
         tasks: [
@@ -77,7 +89,7 @@ describe('the planner places the week in the right order', () => {
       expect(toMinutes(block.end_time)).toBeLessThanOrEqual(toMinutes('23:00'));
     }
     // A balanced week: work is spread, not dumped on Monday.
-    const daysUsed = new Set(out.blocks.filter((b) => b.type !== 'obligation').map((b) => b.date));
+    const daysUsed = new Set(out.blocks.filter(b => b.type !== 'obligation').map(b => b.date));
     expect(daysUsed.size).toBeGreaterThanOrEqual(4);
   });
 
@@ -85,14 +97,20 @@ describe('the planner places the week in the right order', () => {
     const out = makePlan(
       input({
         obligations: [
-          { id: 'o1', title: 'Classes', days: [0, 1, 2, 3, 4, 5, 6], start_time: '08:00', end_time: '12:00' },
+          {
+            id: 'o1',
+            title: 'Classes',
+            days: [0, 1, 2, 3, 4, 5, 6],
+            start_time: '08:00',
+            end_time: '12:00',
+          },
         ],
         activities: [{ id: 'a1', title: 'Running', times_per_week: 1, duration_minutes: 30 }],
       }),
     );
-    const running = out.blocks.find((block) => block.type === 'activity');
+    const running = out.blocks.find(block => block.type === 'activity');
     expect(running).toBeDefined();
-    const sameDay = out.blocks.filter((block) => block.date === running?.date);
+    const sameDay = out.blocks.filter(block => block.date === running?.date);
     for (const other of sameDay) {
       if (other === running) continue;
       const gap =
@@ -119,18 +137,26 @@ describe('the planner places the week in the right order', () => {
       input({
         sleepStart: '22:00',
         sleepEnd: '06:00',
-        obligations: [{ id: 'o1', title: 'Work', days: [0, 1, 2, 3, 4, 5, 6], start_time: '08:00', end_time: '18:00' }],
+        obligations: [
+          {
+            id: 'o1',
+            title: 'Work',
+            days: [0, 1, 2, 3, 4, 5, 6],
+            start_time: '08:00',
+            end_time: '18:00',
+          },
+        ],
         tasks,
       }),
     );
 
-    const placed = new Set(out.blocks.filter((b) => b.type === 'goal_task').map((b) => b.source_id));
+    const placed = new Set(out.blocks.filter(b => b.type === 'goal_task').map(b => b.source_id));
     expect(out.unplaced.length).toBeGreaterThan(0);
     // Every unplaced item is a low priority one - priority 1 was placed first.
     for (const item of out.unplaced) {
-      expect(tasks.find((task) => task.id === item.source_id)?.priority).toBe(3);
+      expect(tasks.find(task => task.id === item.source_id)?.priority).toBe(3);
     }
-    for (const task of tasks.filter((item) => item.priority === 1)) {
+    for (const task of tasks.filter(item => item.priority === 1)) {
       expect(placed.has(task.id)).toBe(true);
     }
     expect(pairs(out.blocks)).toEqual([]);
@@ -138,9 +164,11 @@ describe('the planner places the week in the right order', () => {
 
   it('gives enjoyed activities their places per week', () => {
     const out = makePlan(
-      input({ activities: [{ id: 'a1', title: 'Music', times_per_week: 3, duration_minutes: 30 }] }),
+      input({
+        activities: [{ id: 'a1', title: 'Music', times_per_week: 3, duration_minutes: 30 }],
+      }),
     );
-    expect(out.blocks.filter((block) => block.type === 'activity')).toHaveLength(3);
+    expect(out.blocks.filter(block => block.type === 'activity')).toHaveLength(3);
     expect(out.unplaced).toHaveLength(0);
   });
 
@@ -164,7 +192,7 @@ describe('the planner places the week in the right order', () => {
         ],
       }),
     );
-    const fresh = out.blocks.filter((block) => block.type === 'activity');
+    const fresh = out.blocks.filter(block => block.type === 'activity');
     expect(fresh).toHaveLength(2); // one of the three already happened
     expect(out.keptIds).toEqual(['b1']);
   });
@@ -188,7 +216,7 @@ describe('the planner places the week in the right order', () => {
         existing: [moved],
       }),
     );
-    expect(out.blocks.filter((block) => block.source_id === 't1')).toHaveLength(0);
+    expect(out.blocks.filter(block => block.source_id === 't1')).toHaveLength(0);
     expect(out.keptIds).toContain('b9');
     expect(pairs([...out.blocks, moved])).toEqual([]);
   });
@@ -204,7 +232,7 @@ describe('the planner places the week in the right order', () => {
     }));
     const out = makePlan(input({ tasks }));
     expect(out.unplaced.length).toBeGreaterThan(0);
-    expect(out.unplaced.every((item) => item.reason === 'no_room')).toBe(true);
+    expect(out.unplaced.every(item => item.reason === 'no_room')).toBe(true);
     expect(pairs(out.blocks)).toEqual([]);
   });
 
@@ -217,7 +245,7 @@ describe('the planner places the week in the right order', () => {
         ],
       }),
     );
-    const clash = out.warnings.find((warning) => warning.kind === 'clash');
+    const clash = out.warnings.find(warning => warning.kind === 'clash');
     expect(clash).toBeDefined();
     if (clash?.kind === 'clash') {
       expect(clash.titles).toHaveLength(2);
@@ -228,24 +256,28 @@ describe('the planner places the week in the right order', () => {
   it('warns when a duty sits inside sleep hours', () => {
     const out = makePlan(
       input({
-        obligations: [{ id: 'o1', title: 'Night shift', days: [0], start_time: '00:00', end_time: '05:00' }],
+        obligations: [
+          { id: 'o1', title: 'Night shift', days: [0], start_time: '00:00', end_time: '05:00' },
+        ],
       }),
     );
-    expect(out.warnings.some((warning) => warning.kind === 'sleep')).toBe(true);
+    expect(out.warnings.some(warning => warning.kind === 'sleep')).toBe(true);
   });
 
   it('lets a night duty pass midnight and protects the next morning', () => {
     const out = makePlan(
       input({
-        obligations: [{ id: 'o1', title: 'Night guard', days: [0], start_time: '22:00', end_time: '01:00' }],
+        obligations: [
+          { id: 'o1', title: 'Night guard', days: [0], start_time: '22:00', end_time: '01:00' },
+        ],
         tasks: [{ id: 't1', goal_id: 'g1', title: 'Reading', duration_minutes: 60, priority: 1 }],
       }),
     );
-    const duty = out.blocks.find((block) => block.type === 'obligation');
+    const duty = out.blocks.find(block => block.type === 'obligation');
     expect(duty?.start_time).toBe('22:00');
     expect(duty?.end_time).toBe('01:00');
 
-    const tuesday = out.blocks.filter((block) => block.date === addDays(MONDAY, 1));
+    const tuesday = out.blocks.filter(block => block.date === addDays(MONDAY, 1));
     for (const block of tuesday) {
       // Nothing may start before 01:15 on Tuesday (the duty ends at 01:00 + rest).
       expect(toMinutes(block.start_time)).toBeGreaterThanOrEqual(toMinutes('01:15'));
@@ -261,7 +293,7 @@ describe('the planner places the week in the right order', () => {
         activities: [{ id: 'a1', title: 'Gym', times_per_week: 1, duration_minutes: 60 }],
       }),
     );
-    const gym = out.blocks.find((block) => block.type === 'activity');
+    const gym = out.blocks.find(block => block.type === 'activity');
     expect(gym).toBeDefined();
     const start = toMinutes(gym?.start_time ?? '00:00');
     expect(start >= toMinutes('16:00') || start <= toMinutes('08:00')).toBe(true);
@@ -270,7 +302,15 @@ describe('the planner places the week in the right order', () => {
   it('only touches the seven days of the shown week', () => {
     const out = makePlan(
       input({
-        obligations: [{ id: 'o1', title: 'Classes', days: [0, 1, 2, 3, 4], start_time: '08:00', end_time: '12:00' }],
+        obligations: [
+          {
+            id: 'o1',
+            title: 'Classes',
+            days: [0, 1, 2, 3, 4],
+            start_time: '08:00',
+            end_time: '12:00',
+          },
+        ],
         activities: [{ id: 'a1', title: 'Friends', times_per_week: 7, duration_minutes: 45 }],
         tasks: [{ id: 't1', goal_id: 'g1', title: 'Study', duration_minutes: 90, priority: 1 }],
       }),

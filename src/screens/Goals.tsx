@@ -15,7 +15,7 @@ import { NumberField, SelectField, TextField } from '../components/Field';
 import { EmptyState } from '../components/Feedback';
 import { MAX_GOALS, useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
-import { formatDuration, friendlyDate, todayISO } from '../lib/time';
+import { formatDuration } from '../lib/time';
 import type { Goal, Priority, Task } from '../types';
 
 interface GoalDraft {
@@ -175,12 +175,11 @@ const priorityTone: Record<Priority, string> = {
 export function GoalsScreen() {
   const { goals, tasks, blocks, weekStart, setWeek, saveGoal, removeGoal, saveTask, removeTask } =
     useWeek();
-  const { t, dayNames, months } = useI18n();
+  const { t, dayLabel } = useI18n();
   const [goalDraft, setGoalDraft] = useState<GoalDraft | null>(null);
   const [taskDraft, setTaskDraft] = useState<TaskDraft | null>(null);
 
   const totalMinutes = tasks.reduce((sum, task) => sum + task.duration_minutes, 0);
-  const names = { shortDays: dayNames.short, months };
 
   const doneCount = (goal: Goal) => {
     const taskIds = new Set(tasks.filter(task => task.goal_id === goal.id).map(task => task.id));
@@ -194,7 +193,7 @@ export function GoalsScreen() {
           <div>
             <h1>{t('goals.title')}</h1>
             <p className="mt-1 text-sm text-muted">
-              {t('goals.weekOf', { date: friendlyDate(weekStart, names, todayISO()) })}
+              {t('goals.weekOf', { date: dayLabel(weekStart) })}
             </p>
           </div>
           <div className="flex items-center gap-2">

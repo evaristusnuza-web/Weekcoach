@@ -14,13 +14,12 @@ import { EmptyState, Stat } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
 import { bestStreak, currentStreak, doneDatesOf, weekStats } from '../lib/stats';
-import { addDays, formatDuration, friendlyDate } from '../lib/time';
+import { addDays, formatDuration } from '../lib/time';
 
 export function ProgressScreen() {
   const { blocks, allBlocks, goals, tasks, dates, weekStart, today, setWeek, gotoThisWeek } =
     useWeek();
-  const { t, dayNames, months } = useI18n();
-  const names = { shortDays: dayNames.short, months };
+  const { t, dayNames, dayLabel } = useI18n();
 
   const stats = weekStats(blocks, dates, goals, tasks, today);
   const finishedDays = doneDatesOf(allBlocks);
@@ -57,7 +56,7 @@ export function ProgressScreen() {
               {t('progress.title')}
             </h1>
             <p className="mt-1 text-sm text-muted">
-              {t('progress.weekLabel', { date: friendlyDate(weekStart, names, today) })} ·{' '}
+              {t('progress.weekLabel', { date: dayLabel(weekStart) })} ·{' '}
               {t('progress.seen', { days: stats.daysSeen })}
             </p>
           </div>

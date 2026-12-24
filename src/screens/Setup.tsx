@@ -18,7 +18,7 @@ import { DayPicker, NumberField, TextField, TimeField, timeRangeError } from '..
 import { EmptyState, StepBar } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
-import { durationMinutes, formatDuration, friendlyDate, toMinutes } from '../lib/time';
+import { durationMinutes, formatDuration, toMinutes } from '../lib/time';
 import type { Activity, Obligation, Weekday } from '../types';
 
 const TOTAL_STEPS = 3;
@@ -40,7 +40,7 @@ interface EnjoyDraft {
 
 /** Section 13: "Clashing obligations - warn the user and let them fix it." */
 function useClashCheck(others: Obligation[]) {
-  const { t, dayNames, months } = useI18n();
+  const { t, dayNames } = useI18n();
   return (draft: DutyDraft): string => {
     const start = toMinutes(draft.start_time);
     const end =
@@ -57,12 +57,7 @@ function useClashCheck(others: Obligation[]) {
           ? toMinutes(other.end_time) + 1440
           : toMinutes(other.end_time);
       if (start < oEnd && oStart < end) {
-        return t('setup.clashWarn', {
-          other: other.title,
-          day:
-            dayNames.long[shared[0]] ??
-            friendlyDate(String(shared[0]), { shortDays: dayNames.short, months }),
-        });
+        return t('setup.clashWarn', { other: other.title, day: dayNames.long[shared[0]] });
       }
     }
     return '';

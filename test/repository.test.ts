@@ -50,7 +50,11 @@ describe('the local repository', () => {
   });
 
   it('lets a deleted row come back for the undo button', async () => {
-    const goal = await repo.insert('goals', USER, { week_start: WEEK, title: 'Revise maths', priority: 1 });
+    const goal = await repo.insert('goals', USER, {
+      week_start: WEEK,
+      title: 'Revise maths',
+      priority: 1,
+    });
     await repo.remove('goals', goal.id);
     expect(await repo.listGoalsForWeek(USER, WEEK)).toHaveLength(0);
 
@@ -99,12 +103,20 @@ describe('the local repository', () => {
     await repo.insertMany('plan_blocks', USER, rows);
     expect(await repo.list('plan_blocks', USER)).toHaveLength(12);
 
-    await repo.removeMany('plan_blocks', (await repo.list('plan_blocks', USER)).slice(0, 5).map((b) => b.id));
+    await repo.removeMany(
+      'plan_blocks',
+      (await repo.list('plan_blocks', USER)).slice(0, 5).map(b => b.id),
+    );
     expect(await repo.list('plan_blocks', USER)).toHaveLength(7);
   });
 
   it('clears everything when the account is deleted', async () => {
-    await repo.insert('obligations', USER, { title: 'Classes', days: [0], start_time: '08:00', end_time: '12:00' });
+    await repo.insert('obligations', USER, {
+      title: 'Classes',
+      days: [0],
+      start_time: '08:00',
+      end_time: '12:00',
+    });
     await repo.upsertProfile(USER, { name: 'Amina' });
     await repo.deleteAccount(USER);
     expect(await repo.list('obligations', USER)).toHaveLength(0);

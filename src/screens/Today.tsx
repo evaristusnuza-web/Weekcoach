@@ -13,7 +13,7 @@ import { BlockCard, EditBlockDialog, MoveBlockDialog } from '../components/Block
 import { Celebration, EmptyState } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
-import { formatDuration, friendlyDate, toMinutes } from '../lib/time';
+import { formatDuration, toMinutes } from '../lib/time';
 import type { PlanBlock } from '../types';
 
 export function TodayScreen() {
@@ -30,12 +30,11 @@ export function TodayScreen() {
     generatePlan,
     planning,
   } = useWeek();
-  const { t, dayNames, months } = useI18n();
+  const { t, dayLabel } = useI18n();
   const [moving, setMoving] = useState<PlanBlock | null>(null);
   const [editing, setEditing] = useState<PlanBlock | null>(null);
   const [fire, setFire] = useState(0);
 
-  const names = { shortDays: dayNames.short, months };
   const list = blocksOn(today);
   const doneCount = list.filter(block => block.status === 'done').length;
   const left = list.length - doneCount;
@@ -68,7 +67,7 @@ export function TodayScreen() {
               <Sunrise size={22} aria-hidden className="text-brand" />
               {t('today.title')}
             </h1>
-            <p className="mt-1 text-sm text-muted">{friendlyDate(today, names, today)}</p>
+            <p className="mt-1 text-sm text-muted">{dayLabel(today)}</p>
           </div>
           {list.length > 0 ? (
             <span className="pill bg-brand-soft text-brand">
@@ -158,7 +157,7 @@ export function TodayScreen() {
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{block.title}</span>
                   <span className="text-sm text-muted">
-                    {friendlyDate(block.date, names, today)} · {block.start_time} ·{' '}
+                    {dayLabel(block.date)} · {block.start_time} ·{' '}
                     {formatDuration(
                       Math.max(0, toMinutes(block.end_time) - toMinutes(block.start_time)),
                     )}
@@ -181,7 +180,6 @@ export function TodayScreen() {
       <MoveBlockDialog
         block={moving}
         weekStart={weekStart}
-        today={today}
         onPick={date => moving && void moveBlock(moving.id, date)}
         onClose={() => setMoving(null)}
       />

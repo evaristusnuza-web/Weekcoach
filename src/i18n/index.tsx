@@ -9,7 +9,8 @@ import {
 } from 'react';
 import { en } from './en';
 import { fr } from './fr';
-import type { Language } from '../types';
+import type { ISODate, Language } from '../types';
+import { dateFromISO, todayISO, weekdayIndex } from '../lib/time';
 
 const dictionaries: Record<Language, typeof en> = { en, fr };
 const STORAGE_KEY = 'weekcoach.language';
@@ -44,6 +45,8 @@ interface I18nValue {
   tList(path: string): string[];
   dayNames: { short: string[]; long: string[] };
   months: string[];
+  /** "Today", "Tomorrow" or "Thu 24 Dec" - in the language on screen. */
+  dayLabel(iso: ISODate, from?: ISODate): string;
 }
 
 const I18nContext = createContext<I18nValue | null>(null);
@@ -97,6 +100,15 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       const found = lookup(dict, path) ?? lookup(en, path);
       return Array.isArray(found) ? found : [found ?? path];
     };
+    const dayLabel = (iso: ISODate, from: ISODate = todayISO()) => {
+      const dayMs = 86400000;
+      const diff = Math.round((dateFromISO(iso).getTime() - dateFromISO(from).getTime()) / dayMs);
+      if (diff === 0) return t('common.today');
+      if (diff === 1) return t('common.tomorrow');
+      if (diff === -1) return t('common.yesterday');
+      const date = dateFromISO(iso);
+      return `${dict.days.short[weekdayIndex(iso)]} ${date.getDate()} ${dict.months[date.getMonth()]}`;
+    };
     return {
       lang,
       setLang,
@@ -104,6 +116,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       tList,
       dayNames: { short: dict.days.short, long: dict.days.long },
       months: dict.months,
+      dayLabel,
     };
   }, [lang, setLang]);
 

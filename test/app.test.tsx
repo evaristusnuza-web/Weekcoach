@@ -5,8 +5,9 @@ import App from '../src/App';
 import { AuthProvider } from '../src/state/AuthContext';
 import { WeekProvider } from '../src/state/WeekContext';
 import { UIProvider } from '../src/state/UIContext';
-import { I18nProvider } from '../src/i18n';
+import { I18nProvider, useI18n } from '../src/i18n';
 import { PRACTICE_USER_ID, repository } from '../src/lib/supabase';
+import { todayISO } from '../src/lib/time';
 
 /**
  * These tests click through the app the way a person does.
@@ -92,7 +93,25 @@ describe('setup and the planner', () => {
   });
 });
 
+/** dayLabel must follow the language on screen, not English. */
+function LabelProbe() {
+  const { dayLabel } = useI18n();
+  return <p data-testid="probe">{dayLabel(todayISO())}</p>;
+}
+
 describe('french version', () => {
+  it('translates relative day names too', () => {
+    localStorage.setItem('weekcoach.language', 'fr');
+    render(
+      <I18nProvider>
+        <LabelProbe />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('probe').textContent).toBe('Aujourd\u2019hui');
+  });
+});
+
+describe('french version (welcome)', () => {
   it('renders the same screens with French words', async () => {
     localStorage.setItem('weekcoach.language', 'fr');
     render(<AppUnderTest />);

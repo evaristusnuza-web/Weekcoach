@@ -15,7 +15,7 @@ import { EmptyState } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
 import { auditObligations, awakeWindows } from '../lib/planner';
-import { durationMinutes, formatDuration, friendlyDate, toMinutes, todayISO } from '../lib/time';
+import { durationMinutes, formatDuration, toMinutes, todayISO } from '../lib/time';
 import type { ISODate, PlanBlock } from '../types';
 
 /** Minutes of the day that stay free, ignoring sleep (section 13: 1 free hour). */
@@ -60,11 +60,10 @@ export function PlanScreen() {
     setBlockTimes,
     removeBlock,
   } = useWeek();
-  const { t, dayNames, months } = useI18n();
+  const { t, dayNames, dayLabel } = useI18n();
   const [moving, setMoving] = useState<PlanBlock | null>(null);
   const [editing, setEditing] = useState<PlanBlock | null>(null);
 
-  const names = { shortDays: dayNames.short, months };
   const today = todayISO();
   const sleepStart = profile?.sleep_start ?? '23:00';
   const sleepEnd = profile?.sleep_end ?? '06:30';
@@ -111,7 +110,7 @@ export function PlanScreen() {
               {t('plan.title')}
             </h1>
             <p className="mt-1 text-sm text-muted">
-              {t('goals.weekOf', { date: friendlyDate(weekStart, names, today) })} ·{' '}
+              {t('goals.weekOf', { date: dayLabel(weekStart) })} ·{' '}
               {t('plan.summary', { planned, done })}
             </p>
           </div>
@@ -171,14 +170,14 @@ export function PlanScreen() {
                   ? t('plan.warnClash', {
                       a: warning.titles[0],
                       b: warning.titles[1] || t('plan.otherDuty'),
-                      day: friendlyDate(warning.day, names, today),
+                      day: dayLabel(warning.day),
                     })
                   : warning.kind === 'sleep'
                     ? t('plan.warnSleep', {
                         a: warning.title,
-                        day: friendlyDate(warning.day, names, today),
+                        day: dayLabel(warning.day),
                       })
-                    : t('plan.warnFull', { day: friendlyDate(warning.day, names, today) })}
+                    : t('plan.warnFull', { day: dayLabel(warning.day) })}
               </li>
             ))}
           </ul>
@@ -257,9 +256,7 @@ export function PlanScreen() {
                 <header className="flex items-center justify-between gap-2">
                   <h2 className="font-heading text-base font-semibold">
                     {dayNames.long[index]}
-                    <span className="ml-2 text-sm font-normal text-muted">
-                      {friendlyDate(date, names, today)}
-                    </span>
+                    <span className="ml-2 text-sm font-normal text-muted">{dayLabel(date)}</span>
                   </h2>
                   <span className="pill bg-surface-2 text-muted">
                     <Coffee size={12} aria-hidden />
@@ -305,7 +302,6 @@ export function PlanScreen() {
       <MoveBlockDialog
         block={moving}
         weekStart={weekStart}
-        today={today}
         onPick={date => moving && void moveBlock(moving.id, date)}
         onClose={() => setMoving(null)}
       />

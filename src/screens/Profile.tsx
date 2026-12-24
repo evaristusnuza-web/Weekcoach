@@ -26,7 +26,7 @@ import { formatDuration, durationMinutes } from '../lib/time';
 import type { Language } from '../types';
 
 export function ProfileScreen() {
-  const { user, signOut, mode } = useAuth();
+  const { user, signOut, mode, resetWelcome } = useAuth();
   const { profile, saveProfile, exportData, wipeEverything, obligations, goals, blocks } =
     useWeek();
   const { theme, setTheme, online } = useUI();
@@ -222,7 +222,8 @@ export function ProfileScreen() {
         onConfirm={async () => {
           await wipeEverything();
           await signOut();
-          navigate('/signin');
+          resetWelcome();
+          navigate(mode === 'cloud' ? '/signin' : '/welcome');
         }}
       />
     </div>
