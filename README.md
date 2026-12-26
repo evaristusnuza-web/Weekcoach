@@ -13,17 +13,63 @@ today, progress. No AI coach yet — that is version 2.
 
 ## 1. Run it on your computer
 
-You need [Node.js](https://nodejs.org) 20 or newer (22 is best). Check with `node -v`.
+### Step 0 — the files
+
+The app lives on the branch **`arena/dca095ee-weekcoach`** (`main` still holds only this README).
 
 ```bash
-npm install     # once, to download the tools
-npm run dev     # start the app
+git clone https://github.com/evaristusnuza-web/Weekcoach.git
+cd Weekcoach
+git checkout arena/dca095ee-weekcoach
+```
+
+If you downloaded a ZIP instead, make sure it is the ZIP of that branch.
+
+### Step 1 — Node.js 22.12 or newer
+
+Check with `node -v`. If it is missing or older, install the LTS from
+<https://nodejs.org>, then **close and reopen VS Code** so the terminal sees it.
+Vite 7 and the tests will not run on older Node.
+
+### Step 2 — install, then run (two separate commands)
+
+> **Type them one at a time.** Do not write `npm install npm run dev` on one line —
+> npm reads that as _"download three packages called `npm`, `run` and `dev`"_ and fails
+> with `EBADPLATFORM` on Windows. See [If npm gives an error](#if-npm-gives-an-error).
+
+First, once per clone, to download the tools:
+
+```bash
+npm install
+```
+
+Wait until it stops (a minute or two, ending with something like `added 169 packages`).
+Then start the app:
+
+```bash
+npm run dev
 ```
 
 Then open the address Vite prints, usually <http://localhost:5173>.
+Keep that terminal open while you use the app; press `Ctrl` + `C` to stop it.
 
 **That is enough to look around.** Without any Supabase keys the app starts in
 **practice mode**: everything is saved on your own device, no account needed.
+
+### If npm gives an error
+
+| What the terminal says                                                    | What to do                                                                                                                                                                                    |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EBADPLATFORM`, `Unsupported platform for inotify@1.4.6 ... "os":"linux"` | You ran `npm install npm run dev` as one command. Run `npm install`, wait, then `npm run dev`. Then `git diff package.json` — if it shows added lines, undo with `git checkout package.json`. |
+| `npm : ... running scripts is disabled on this system`                    | PowerShell is blocking scripts. In a PowerShell window run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or use the _Git Bash_ terminal in VS Code.                                  |
+| `&&` is not recognized as a name of a cmdlet                              | Old Windows PowerShell. Type the commands on separate lines (that always works).                                                                                                              |
+| `'vite' is not recognized` / `sh: vite: not found`                        | `npm install` never finished, or `node_modules` was deleted. Run `npm install` again.                                                                                                         |
+| `EBUSY` / `EPERM` on Windows                                              | Your antivirus or VS Code is holding a file. Close the other terminal or editor, delete `node_modules`, run `npm install` again.                                                              |
+| Port 5173 already in use                                                  | Fine — Vite switches to 5174 and prints the new address.                                                                                                                                      |
+| `npm ERR! code ENOTFOUND`, `ETIMEDOUT`                                    | No internet or a blocked registry. Check the connection, then retry.                                                                                                                          |
+
+`npm ci` is the stricter version of `npm install`: use it if you want the exact versions
+locked in `package-lock.json` and nothing else.
 
 ### Other commands
 
