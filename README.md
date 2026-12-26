@@ -43,7 +43,8 @@ First, once per clone, to download the tools:
 npm install
 ```
 
-Wait until it stops (a minute or two, ending with something like `added 169 packages`).
+Wait until it stops (about a minute, ending with something like `added 171 packages`
+and `found 0 vulnerabilities`).
 Then start the app:
 
 ```bash
@@ -64,6 +65,7 @@ Keep that terminal open while you use the app; press `Ctrl` + `C` to stop it.
 | `npm : ... running scripts is disabled on this system`                    | PowerShell is blocking scripts. In a PowerShell window run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or use the _Git Bash_ terminal in VS Code.                                  |
 | `&&` is not recognized as a name of a cmdlet                              | Old Windows PowerShell. Type the commands on separate lines (that always works).                                                                                                              |
 | `'vite' is not recognized` / `sh: vite: not found`                        | `npm install` never finished, or `node_modules` was deleted. Run `npm install` again.                                                                                                         |
+| A bare `npm run` printed a list of scripts (`dev`, `build`, `test`...)    | Not an error — npm is showing what is available. The name was left off: type `npm run dev`.                                                                                                   |
 | `EBUSY` / `EPERM` on Windows                                              | Your antivirus or VS Code is holding a file. Close the other terminal or editor, delete `node_modules`, run `npm install` again.                                                              |
 | Port 5173 already in use                                                  | Fine — Vite switches to 5174 and prints the new address.                                                                                                                                      |
 | `npm ERR! code ENOTFOUND`, `ETIMEDOUT`                                    | No internet or a blocked registry. Check the connection, then retry.                                                                                                                          |
