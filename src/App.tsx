@@ -8,7 +8,7 @@ import { GoalsScreen } from './screens/Goals';
 import { PlanScreen } from './screens/Plan';
 import { TodayScreen } from './screens/Today';
 import { ProgressScreen } from './screens/Progress';
-import { ProfileScreen } from './screens/Profile';
+import { SettingsScreen } from './screens/Settings';
 import { useAuth } from './state/AuthContext';
 import { useWeek } from './state/WeekContext';
 import { useI18n } from './i18n';
@@ -27,7 +27,7 @@ function Splash({ label }: { label: string }) {
   );
 }
 
-/** The five tabs, inside the shell. First-run people see Welcome first. */
+/** The five tabs (Today, Week, Goals, Progress, Settings) inside the shell. */
 function Shell() {
   const { welcomed } = useAuth();
   if (!welcomed) {
@@ -75,7 +75,9 @@ export default function App() {
           <Route path="week" element={<PlanScreen />} />
           <Route path="goals" element={<GoalsScreen />} />
           <Route path="progress" element={<ProgressScreen />} />
-          <Route path="profile" element={<ProfileScreen />} />
+          <Route path="settings" element={<SettingsScreen />} />
+          {/* Profile used to be its own tab; it lives inside Settings now. */}
+          <Route path="profile" element={<Navigate to="/settings" replace />} />
           <Route path="setup" element={<SetupScreen />} />
         </Route>
         <Route path="*" element={<Navigate to="/today" replace />} />

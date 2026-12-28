@@ -85,11 +85,94 @@ describe('setup and the planner', () => {
     expect(text(/^Sunday$/).length).toBeGreaterThan(0);
   });
 
+  it('offers the finished week as a downloadable timetable', async () => {
+    render(<AppUnderTest />);
+    fireEvent.click(await screen.findByRole('button', { name: /Set up my week/i }));
+    await screen.findByText(/Three short steps/i);
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Use a student example/i }));
+    await waitFor(() => expect(text(/^Classes$/).length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Skip for now/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Make my plan/i }));
+    await waitFor(() => expect(text(/08:00 . 13:00/).length).toBeGreaterThan(0), { timeout: 4000 });
+
+    // the softcopy button appears once there is a plan to hand over
+    fireEvent.click(await screen.findByRole('button', { name: /Download my timetable/i }));
+    await screen.findByRole('dialog');
+    expect(screen.getByRole('radio', { name: /Printable page/i })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Calendar file/i })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Spreadsheet/i })).toBeTruthy();
+
+    // choosing a format and pressing the button hands a file to the browser
+    fireEvent.click(screen.getByRole('radio', { name: /Calendar file/i }));
+    let handed = '';
+    const proto = HTMLAnchorElement.prototype;
+    const original = proto.click;
+    proto.click = function (this: HTMLAnchorElement) {
+      handed = this.getAttribute('download') ?? '';
+    };
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Download the file/i }));
+    } finally {
+      proto.click = original;
+    }
+    expect(handed).toMatch(/^weekcoach-plan-\d{4}-\d{2}-\d{2}\.ics$/);
+  });
+
   it('keeps an empty week friendly instead of showing a broken screen', async () => {
     render(<AppUnderTest />);
     fireEvent.click(await screen.findByRole('button', { name: /Take me to my week/i }));
     await screen.findByText(/Your week is not planned yet/i);
     expect(text(/Make my plan/i).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the settings tab', () => {
+  it('holds theme, language and the planner rules behind one button', async () => {
+    render(<AppUnderTest />);
+    fireEvent.click(await screen.findByRole('button', { name: /Set up my week/i }));
+
+    const links = await screen.findAllByRole('link', { name: /^Settings$/i });
+    fireEvent.click(links[0]);
+    await screen.findByRole('heading', { name: /^Settings$/i });
+
+    // profile, language and theme are no longer separate things in the menu
+    expect(screen.queryByRole('link', { name: /^Profile$/i })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /^System$/i })).toBeTruthy();
+
+    // theme: light and dark still switch, from here
+    fireEvent.click(screen.getByRole('radio', { name: /^Dark$/i }));
+    await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true));
+    fireEvent.click(screen.getByRole('radio', { name: /^Light$/i }));
+    await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(false));
+
+    // planning rules: the gap between items is a number the person can change
+    const gap = await screen.findByLabelText(/Minutes of rest between items/i);
+    fireEvent.change(gap, { target: { value: '30' } });
+    await waitFor(() =>
+      expect(JSON.parse(String(localStorage.getItem('weekcoach.rules'))).minGap).toBe(30),
+    );
+    expect(text(/keeps 30 minutes between items/i).length).toBeGreaterThan(0);
+
+    // and the rules are clamped, so a typo cannot break the planner
+    fireEvent.change(gap, { target: { value: '900' } });
+    await waitFor(() =>
+      expect(JSON.parse(String(localStorage.getItem('weekcoach.rules'))).minGap).toBe(120),
+    );
+
+    // language lives here too
+    fireEvent.click(screen.getByRole('radio', { name: /Français/i }));
+    await screen.findByRole('heading', { name: /^R\u00e9glages$/i });
+    expect(text(/R\u00e8gles de planification/i).length).toBeGreaterThan(0);
+  });
+
+  it('still answers an old profile link', async () => {
+    render(<AppUnderTest />);
+    fireEvent.click(await screen.findByRole('button', { name: /Set up my week/i }));
+    await screen.findAllByRole('link', { name: /^Settings$/i });
+    window.location.hash = '#/profile';
+    await screen.findByRole('heading', { name: /^Settings$/i });
   });
 });
 

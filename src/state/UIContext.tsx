@@ -26,11 +26,32 @@ export interface Toast extends ToastRequest {
   id: number;
 }
 
+/**
+ * The two numbers the planner balances a week with (section 13).
+ * They live on this device, in Settings -> Planning rules, so a person can ask
+ * for a longer break between items without touching any code.
+ */
+export interface PlanRules {
+  /** minutes of rest left between two planned items */
+  minGap: number;
+  /** minutes that must stay free every day */
+  dailyRest: number;
+}
+
+export const DEFAULT_RULES: PlanRules = { minGap: 15, dailyRest: 60 };
+export const RULE_LIMITS = {
+  minGap: { min: 0, max: 120 },
+  dailyRest: { min: 0, max: 360 },
+} as const;
+
 interface UIValue {
   theme: ThemeChoice;
   setTheme(next: ThemeChoice): void;
   isDark: boolean;
   online: boolean;
+  rules: PlanRules;
+  setRules(patch: Partial<PlanRules>): void;
+  resetRules(): void;
   toasts: Toast[];
   toast(request: ToastRequest): void;
   dismissToast(id: number): void;
@@ -38,6 +59,7 @@ interface UIValue {
 
 const UIContext = createContext<UIValue | null>(null);
 const THEME_KEY = 'weekcoach.theme';
+const RULES_KEY = 'weekcoach.rules';
 
 function readTheme(): ThemeChoice {
   try {
@@ -49,8 +71,30 @@ function readTheme(): ThemeChoice {
   return 'system';
 }
 
+/** Keep the saved numbers inside the limits, whatever got written there. */
+function clamp(value: unknown, limit: { min: number; max: number }, fallback: number): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(limit.max, Math.max(limit.min, Math.round(n)));
+}
+
+function readRules(): PlanRules {
+  try {
+    const saved = localStorage.getItem(RULES_KEY);
+    if (!saved) return DEFAULT_RULES;
+    const parsed = JSON.parse(saved) as Partial<PlanRules>;
+    return {
+      minGap: clamp(parsed.minGap, RULE_LIMITS.minGap, DEFAULT_RULES.minGap),
+      dailyRest: clamp(parsed.dailyRest, RULE_LIMITS.dailyRest, DEFAULT_RULES.dailyRest),
+    };
+  } catch {
+    return DEFAULT_RULES;
+  }
+}
+
 export function UIProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeChoice>(readTheme);
+  const [rules, setRulesState] = useState<PlanRules>(readRules);
   const [isDark, setIsDark] = useState(false);
   const [online, setOnline] = useState(() => globalThis.navigator?.onLine ?? true);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -80,6 +124,14 @@ export function UIProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RULES_KEY, JSON.stringify(rules));
+    } catch {
+      /* ignore */
+    }
+  }, [rules]);
 
   /* "No internet: show the last loaded plan" (section 15) */
   useEffect(() => {
@@ -122,9 +174,36 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   const setTheme = useCallback((next: ThemeChoice) => setThemeState(next), []);
 
+  /** Only the two allowed numbers can be changed, and never past their limits. */
+  const setRules = useCallback((patch: Partial<PlanRules>) => {
+    setRulesState(current => ({
+      minGap:
+        patch.minGap === undefined
+          ? current.minGap
+          : clamp(patch.minGap, RULE_LIMITS.minGap, current.minGap),
+      dailyRest:
+        patch.dailyRest === undefined
+          ? current.dailyRest
+          : clamp(patch.dailyRest, RULE_LIMITS.dailyRest, current.dailyRest),
+    }));
+  }, []);
+
+  const resetRules = useCallback(() => setRulesState(DEFAULT_RULES), []);
+
   const value = useMemo<UIValue>(
-    () => ({ theme, setTheme, isDark, online, toasts, toast, dismissToast }),
-    [theme, setTheme, isDark, online, toasts, toast, dismissToast],
+    () => ({
+      theme,
+      setTheme,
+      isDark,
+      online,
+      rules,
+      setRules,
+      resetRules,
+      toasts,
+      toast,
+      dismissToast,
+    }),
+    [theme, setTheme, isDark, online, rules, setRules, resetRules, toasts, toast, dismissToast],
   );
 
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;

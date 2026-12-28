@@ -141,7 +141,7 @@ const emptyProfile = (userId: string): Profile => ({
 
 export function WeekProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { toast, online } = useUI();
+  const { toast, online, rules } = useUI();
   const { t, tList, dayNames, lang, setLang } = useI18n();
   const userId = user?.id ?? null;
 
@@ -580,6 +580,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       duration_minutes: item.duration_minutes,
     }));
 
+    /* Settings -> Planning rules decide the rest between items (see UIContext). */
     const result = makePlan({
       weekStart,
       sleepStart: profile.sleep_start,
@@ -588,6 +589,8 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       tasks: planTasks,
       activities: planActivities,
       existing: blocks,
+      minGap: rules.minGap,
+      dailyRestMinutes: rules.dailyRest,
     });
 
     /* Section 13: a new plan keeps the blocks you finished or moved by hand. */
@@ -643,6 +646,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
     tasks,
     weekStart,
     blocks,
+    rules,
     reload,
     toast,
     t,

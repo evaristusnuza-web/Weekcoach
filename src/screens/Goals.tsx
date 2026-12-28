@@ -188,7 +188,7 @@ export function GoalsScreen() {
 
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-5 py-2">
-      <header className="card">
+      <header className="card card-hero">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1>{t('goals.title')}</h1>

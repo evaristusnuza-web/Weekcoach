@@ -5,17 +5,17 @@ website, setup, goals, weekly plan, today, progress, email sign-in, Supabase. No
 
 ## Build order used
 
-| #   | Stage                   | Result you can check                                                                                |
-| --- | ----------------------- | --------------------------------------------------------------------------------------------------- |
-| 1   | Design tokens and shell | Colours, Poppins/Inter, cards, 48px buttons, bottom nav + side menu, light/dark, EN/FR toggle       |
-| 2   | Foundation              | Vite + React + TypeScript, PWA manifest + offline file, `Repository` interface, auth, practice mode |
-| 3   | Data layer              | Six tables + Row Level Security in one SQL file; local mirror with the same shape                   |
-| 4   | Setup screens           | Sleep hours, duties, enjoyed activities — steps, warnings, undo, examples                           |
-| 5   | Goals screen            | Five goals, priority, tasks with durations                                                          |
-| 6   | Planner + week screen   | `makePlan()` with tests; Make my plan; leftovers; move/edit/delete blocks                           |
-| 7   | Today + Progress        | Tick off, celebration, move to another day; completion, goals advanced, streak                      |
-| 8   | Profile and account     | Export JSON, delete account, sign out, install, language, theme                                     |
-| 9   | Docs and checks         | README, this folder, `npm test` (29 checks), production build                                       |
+| #   | Stage                   | Result you can check                                                                                 |
+| --- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| 1   | Design tokens and shell | Colours, Poppins/Inter, cards, 48px buttons, bottom nav + side menu, light/dark, EN/FR toggle        |
+| 2   | Foundation              | Vite + React + TypeScript, PWA manifest + offline file, `Repository` interface, auth, practice mode  |
+| 3   | Data layer              | Six tables + Row Level Security in one SQL file; local mirror with the same shape                    |
+| 4   | Setup screens           | Sleep hours, duties, enjoyed activities — steps, warnings, undo, examples                            |
+| 5   | Goals screen            | Five goals, priority, tasks with durations                                                           |
+| 6   | Planner + week screen   | `makePlan()` with tests; Make my plan; leftovers; move/edit/delete blocks                            |
+| 7   | Today + Progress        | Tick off, celebration, move to another day; completion, goals advanced, streak                       |
+| 8   | Settings (one tab)      | Theme, language, planning rules, timetable download (.ics/.csv/print), JSON export, account, install |
+| 9   | Docs and checks         | README, this folder, `npm test` (29 checks), production build                                        |
 
 ## Document coverage
 

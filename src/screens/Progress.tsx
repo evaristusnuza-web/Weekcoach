@@ -48,7 +48,7 @@ export function ProgressScreen() {
 
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-5 py-2">
-      <header className="card">
+      <header className="card card-hero">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-2">

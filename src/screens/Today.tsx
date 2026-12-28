@@ -60,7 +60,7 @@ export function TodayScreen() {
     <div className="relative mx-auto grid w-full max-w-2xl gap-5 py-2">
       <Celebration fire={fire} />
 
-      <header className="card">
+      <header className="card card-hero">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-2">

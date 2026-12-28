@@ -128,7 +128,8 @@ src/
     UIContext.tsx     theme, toasts with Undo, online/offline
   i18n/               en.ts and fr.ts - all words in one place
   components/         buttons, fields, dialogs, block cards, navigation, toasts
-  screens/            the eight screens of version 1
+  screens/            the eight screens: sign in, welcome, setup, goals, plan, today,
+                      progress, settings
 supabase/migrations/  the database file you paste into Supabase
 public/               manifest.webmanifest, sw.js (offline), icons/
 test/                 automatic tests
@@ -156,13 +157,31 @@ easy to test. In order it:
 6. Leaves **at least 15 minutes between items and 1 free hour every day**.
 7. Returns anything that did not fit, so the screen can say "Did not fit — reduce or move it".
 
-Tune the rules at the top of the file: `DEFAULT_GAP` (15) and `DEFAULT_DAILY_REST` (60).
+Tune the rules inside the app: **Settings → Planning rules** holds _minutes of rest
+between items_ and _minutes that must stay free every day_. They are saved on the device
+(not in the database) and the next plan uses them. The starting values live at the top of
+the file as `DEFAULT_GAP` (15) and `DEFAULT_DAILY_REST` (60).
+
+### Take the week with you
+
+Once the week is planned, the **Week** screen and **Settings** both show
+**Download my timetable**, which builds a file on the device — nothing is uploaded:
+
+| Choice                 | What you get                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| Printable page         | A clean page in a new tab. Choose _Print → Save as PDF_ to keep a softcopy.      |
+| Calendar file (`.ics`) | Imports into Google Calendar, Apple Calendar and Outlook as one event per block. |
+| Spreadsheet (`.csv`)   | Opens in Excel or Google Sheets: date, title, kind, start, end, length, status.  |
+
+`src/lib/timetable.ts` writes all three; `test/timetable.test.ts` checks the format
+(CRLF line endings in the calendar file, escaped commas, the block that ends after
+midnight, the BOM that keeps accents in Excel).
 
 ---
 
 ## 5. Check it works by hand
 
-`npm test` runs 30 automatic checks. For the full click-through list, open
+`npm test` runs 51 automatic checks. For the full click-through list, open
 **[docs/TESTING.md](docs/TESTING.md)** — it is the checklist from section 10 of the
 product document (empty week, very full week, overlaps, closing the app, offline, phone).
 
@@ -188,8 +207,8 @@ product document (empty week, very full week, overlaps, closing the app, offline
 - Only the public (publishable) key is used in the browser. Row Level Security keeps each
   account's rows apart. There is no secret key in this project.
 - Version 1 sends nothing to an AI service and shows no ads.
-- Profile → **Export my data** downloads everything as JSON.
-- Profile → **Delete my account and data** removes your rows (and your login when the
+- Settings → **Export my data** downloads everything as JSON.
+- Settings → **Delete my account and data** removes your rows (and your login when the
   project allows it).
 
 ---

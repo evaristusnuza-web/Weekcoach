@@ -75,6 +75,16 @@ week, so "start next week" simply shows the next Monday with no goals yet.
 - `delete_my_account()` is `security definer` and only ever touches `auth.uid()` rows.
 - Signed-out visitors get `revoke all ... from anon`.
 
+## Stored on the device, not in the database
+
+- **Theme** → `localStorage` `weekcoach.theme`.
+- **Language** → `localStorage` `weekcoach.language`, and also `profiles.language` when signed in.
+- **Planning rules** (gap between items, free minutes a day) → `localStorage`
+  `weekcoach.rules`, clamped to 0–120 and 0–360 minutes. They change how the planner
+  behaves, but they are a device preference, so no migration was needed.
+- **Downloaded timetables** (`.ics`, `.csv`, printable page) are built in the browser by
+  `src/lib/timetable.ts`. Nothing is uploaded and nothing is stored.
+
 ## Offline behaviour (section 8)
 
 - The service worker caches the app shell, so the site opens with no internet.

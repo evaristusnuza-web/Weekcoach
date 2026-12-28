@@ -29,7 +29,7 @@ What that file does, in plain words:
   for reading, adding, changing and deleting;
 - a new account automatically gets a `profiles` row;
 - the database itself refuses a sixth goal in one week;
-- a `delete_my_account()` function so the Profile screen can erase everything.
+- a `delete_my_account()` function so the Settings screen can erase everything.
 
 Check it worked: **Table Editor** should list those six tables.
 
@@ -60,7 +60,7 @@ VITE_SUPABASE_ANON_KEY=eyJhbGciOiJI...long-text...
 4. Stop the dev server (`Ctrl+C`) and run `npm run dev` again — Vite only reads `.env`
    files when it starts.
 
-The app now shows the sign-in screen instead of practice mode. The Profile screen says
+The app now shows the sign-in screen instead of practice mode. The Settings screen says
 "Supabase (your account)" under **Data location**.
 
 ## Step 5 — Test two accounts cannot see each other (section 15)

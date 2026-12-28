@@ -3,17 +3,32 @@
 Version 1 ships the planner. This file records how the current code is meant to grow, so
 version 2 adds files instead of rewriting them.
 
+## Deliberately not in version 1
+
+Some designs floating around the team show a **Pricing** tab (Free / Student €4 /
+Individual Pro €9) and an **Ask AI Coach** button. Neither is in this build: the product
+document says version 1 has no AI and no payments, and its instructions say to ask before
+adding a paid service. The Settings tab therefore states plainly that version 1 is free and
+asks for no card. When a plan is wanted, the payment provider, tax handling and the free
+limits are a decision for the team first.
+
+Also note: what those mockups call **Protected Rules** ("no work after 6:00 PM", "Sunday is
+always free") is partly covered in version 1 by Settings → Planning rules (gap and free
+minutes) and by marking duties as fixed. Named per-rule protection is a version 2 item below.
+
 ## Version 2 — AI coach, reminders, weekly review
 
 **New pieces**
 
-| Piece          | Where it goes                                             | Notes                                                                                                |
-| -------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Coach service  | `src/lib/coach.ts` (interface) + a Supabase Edge Function | `suggestPlan(input)`, `reviewWeek(input)`. The planner stays the authority; the coach only proposes. |
-| Suggestions UI | `screens/Plan.tsx`, new `CoachCard`                       | Each suggestion has **Accept** / **Not now**. Nothing changes without a press.                       |
-| Weekly review  | `screens/Progress.tsx`                                    | "What worked" and "one thing to try next week".                                                      |
-| Reminders      | Edge Function + notification permission                   | Gentle, off by default, one per day maximum.                                                         |
-| Model choice   | one setting (`GEMINI_MODEL`)                              | Section 6 asks for the model name in a single place.                                                 |
+| Piece           | Where it goes                                             | Notes                                                                                                                                                                                         |
+| --------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coach service   | `src/lib/coach.ts` (interface) + a Supabase Edge Function | `suggestPlan(input)`, `reviewWeek(input)`. The planner stays the authority; the coach only proposes.                                                                                          |
+| Suggestions UI  | `screens/Plan.tsx`, new `CoachCard`                       | Each suggestion has **Accept** / **Not now**. Nothing changes without a press.                                                                                                                |
+| Weekly review   | `screens/Progress.tsx`                                    | "What worked" and "one thing to try next week".                                                                                                                                               |
+| Reminders       | Edge Function + notification permission                   | Gentle, off by default, one per day maximum.                                                                                                                                                  |
+| Model choice    | one setting (`GEMINI_MODEL`)                              | Section 6 asks for the model name in a single place.                                                                                                                                          |
+| Protected rules | `screens/Settings.tsx` + `src/lib/planner.ts`             | Named rules such as "no work after 18:00" or "Sunday stays free". Version 1 already reserves free minutes per day through Settings → Planning rules; blocking named windows is the next step. |
+| Calendar import | `src/lib/timetable.ts` grows a reader                     | Version 1 only writes `.ics` and `.csv`. Reading an `.ics` back in would fill duties automatically.                                                                                           |
 
 **Rules already respected by version 1 that make this safe**
 

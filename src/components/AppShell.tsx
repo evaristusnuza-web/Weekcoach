@@ -1,22 +1,21 @@
 import { NavLink } from 'react-router-dom';
 import {
   CalendarDays,
-  Globe,
+  Info,
   LayoutDashboard,
-  Moon,
+  Settings2,
   Sun,
-  SunMoon,
   Target,
   TrendingUp,
-  User,
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useUI } from '../state/UIContext';
 import { useAuth } from '../state/AuthContext';
+import { useWeek } from '../state/WeekContext';
 import { repository } from '../lib/supabase';
-import type { Language } from '../types';
+import { addDays, dateFromISO } from '../lib/time';
 
 interface NavItem {
   to: string;
@@ -24,110 +23,94 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-/** Section 5: Today, Week, Goals, Progress, Profile. */
+/**
+ * The five tabs (section 5). Profile, language, theme and the planner rules all
+ * live inside Settings, so nothing else needs a place in the menu.
+ */
 const NAV: NavItem[] = [
   { to: '/today', labelKey: 'nav.today', icon: Sun },
   { to: '/week', labelKey: 'nav.week', icon: CalendarDays },
   { to: '/goals', labelKey: 'nav.goals', icon: Target },
   { to: '/progress', labelKey: 'nav.progress', icon: TrendingUp },
-  { to: '/profile', labelKey: 'nav.profile', icon: User },
+  { to: '/settings', labelKey: 'nav.settings', icon: Settings2 },
 ];
 
-function ThemeButton() {
-  const { theme, setTheme } = useUI();
-  const { t } = useI18n();
-  const next = theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system';
-  const Icon = theme === 'light' ? Sun : theme === 'dark' ? Moon : SunMoon;
-  return (
-    <button
-      type="button"
-      className="btn btn-quiet btn-sm"
-      onClick={() => setTheme(next)}
-      aria-label={`${t('common.theme')}: ${t(`common.${theme}`)}`}
-      title={t('common.theme')}
-    >
-      <Icon size={18} aria-hidden />
-      {t(`common.${theme}`)}
-    </button>
-  );
+/** "22 Dec – 28 Dec" in the language on screen. */
+function useWeekRange(): string {
+  const { weekStart } = useWeek();
+  const { months } = useI18n();
+  const from = dateFromISO(weekStart);
+  const to = dateFromISO(addDays(weekStart, 6));
+  return `${from.getDate()} ${months[from.getMonth()]} – ${to.getDate()} ${months[to.getMonth()]}`;
 }
 
-function LanguageButton() {
-  const { lang, setLang } = useI18n();
-  const { t } = useI18n();
-  const next: Language = lang === 'en' ? 'fr' : 'en';
-  return (
-    <button
-      type="button"
-      className="btn btn-quiet btn-sm"
-      onClick={() => setLang(next)}
-      aria-label={`${t('common.language')}: ${lang}`}
-      title={t('common.language')}
-    >
-      <Globe size={18} aria-hidden />
-      {lang.toUpperCase()}
-    </button>
-  );
-}
+const sideLink =
+  'flex min-h-12 items-center gap-3 rounded-2xl px-3 font-medium transition ' +
+  '[&.active]:bg-brand [&.active]:text-brand-ink [&:not(.active)]:text-ink hover:bg-surface-2';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const { online } = useUI();
   const { user } = useAuth();
+  const range = useWeekRange();
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="min-h-dvh bg-canvas md:flex">
       {/* Side menu on computers */}
       <aside className="hidden shrink-0 flex-col gap-6 border-r border-line bg-surface p-6 md:flex md:w-64">
-        <div>
+        <div className="rounded-2xl bg-brand-soft/50 px-4 py-3">
           <p className="font-heading text-xl font-semibold text-brand">{t('app.name')}</p>
           <p className="mt-1 text-sm text-muted">{t('app.promise')}</p>
+          <p className="mt-1 text-xs text-muted">{range}</p>
         </div>
+
         <nav aria-label={t('app.name')} className="flex flex-col gap-1">
           {NAV.map(item => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `flex min-h-12 items-center gap-3 rounded-xl px-3 font-medium transition ${
-                  isActive ? 'bg-brand text-brand-ink' : 'text-ink hover:bg-surface-2'
-                }`
-              }
-            >
+            <NavLink key={item.to} to={item.to} className={sideLink}>
               <item.icon size={20} aria-hidden />
               {t(item.labelKey)}
             </NavLink>
           ))}
-          <NavLink
-            to="/setup"
-            className={({ isActive }) =>
-              `flex min-h-12 items-center gap-3 rounded-xl px-3 font-medium transition ${
-                isActive ? 'bg-brand text-brand-ink' : 'text-ink hover:bg-surface-2'
-              }`
-            }
-          >
+          <NavLink to="/setup" className={sideLink}>
             <LayoutDashboard size={20} aria-hidden />
             {t('setup.title')}
           </NavLink>
         </nav>
-        <div className="mt-auto flex flex-col gap-2">
-          <p className="text-sm text-muted">
-            {repository.kind === 'local' ? t('profile.practiceMode') : user?.email}
+
+        <div className="mt-auto grid gap-2">
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <Info size={16} aria-hidden className="shrink-0" />
+            <span className="truncate">
+              {repository.kind === 'local' ? t('profile.practiceMode') : user?.email}
+            </span>
           </p>
-          <div className="flex gap-2">
-            <ThemeButton />
-            <LanguageButton />
-          </div>
+          <NavLink to="/settings" className="btn btn-quiet btn-sm justify-start">
+            <Settings2 size={16} aria-hidden />
+            {t('settings.title')}
+          </NavLink>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Phone header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur md:hidden">
-          <p className="font-heading text-lg font-semibold text-brand">{t('app.name')}</p>
-          <div className="flex gap-2">
-            <ThemeButton />
-            <LanguageButton />
+        {/* Phone header: name, the week on screen, and one settings button */}
+        <header className="sticky top-0 z-30 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur md:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-heading text-lg font-semibold leading-tight text-brand">
+                {t('app.name')}
+              </p>
+              <p className="truncate text-xs text-muted">
+                {range} · {t('app.promise')}
+              </p>
+            </div>
+            <NavLink
+              to="/settings"
+              className="icon-btn"
+              aria-label={t('nav.settings')}
+              title={t('settings.title')}
+            >
+              <Settings2 size={20} aria-hidden />
+            </NavLink>
           </div>
         </header>
 
@@ -148,32 +131,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Bottom navigation on phones */}
         <nav
           aria-label={t('app.name')}
-          className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface/95 pb-safe backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur md:hidden"
         >
-          {NAV.map(item => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition ${
-                  isActive ? 'text-brand' : 'text-muted'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={`grid h-8 w-14 place-items-center rounded-full ${
-                      isActive ? 'bg-brand-soft' : ''
-                    }`}
-                  >
-                    <item.icon size={20} aria-hidden />
-                  </span>
-                  <span>{t(item.labelKey)}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+          <ul className="flex list-none items-stretch px-1 pb-safe pt-1.5">
+            {NAV.map(item => (
+              <li key={item.to} className="flex-1">
+                <NavLink
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[11px] font-semibold transition ${
+                      isActive ? 'text-brand' : 'text-muted'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className={`grid h-8 w-14 place-items-center rounded-full transition ${
+                          isActive ? 'bg-brand-soft' : ''
+                        }`}
+                      >
+                        <item.icon size={20} aria-hidden />
+                      </span>
+                      <span className="truncate">{t(item.labelKey)}</span>
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
         </nav>
       </div>
     </div>

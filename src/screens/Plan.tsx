@@ -6,11 +6,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Coffee,
+  Download,
   Info,
+  ShieldCheck,
   Sparkles,
   TriangleAlert,
 } from 'lucide-react';
 import { BlockCard, EditBlockDialog, MoveBlockDialog } from '../components/Block';
+import { DownloadPlanDialog } from '../components/DownloadPlan';
 import { EmptyState } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
@@ -63,6 +66,7 @@ export function PlanScreen() {
   const { t, dayNames, dayLabel } = useI18n();
   const [moving, setMoving] = useState<PlanBlock | null>(null);
   const [editing, setEditing] = useState<PlanBlock | null>(null);
+  const [askDownload, setAskDownload] = useState(false);
 
   const today = todayISO();
   const sleepStart = profile?.sleep_start ?? '23:00';
@@ -102,7 +106,7 @@ export function PlanScreen() {
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-5 py-2">
-      <header className="card">
+      <header className="card card-hero">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-2">
@@ -140,19 +144,30 @@ export function PlanScreen() {
         {/* One main action per screen: while the week is empty the invitation
             lives in the panel below instead, so the button is not doubled. */}
         {planned > 0 ? (
-          <button
-            type="button"
-            className="btn btn-primary mt-4 w-full sm:w-auto"
-            disabled={planning}
-            onClick={() => void generatePlan()}
-          >
-            {planning ? (
-              <Info size={20} aria-hidden className="animate-spin" />
-            ) : (
-              <Sparkles size={20} aria-hidden />
-            )}
-            {planning ? t('plan.making') : t('plan.remake')}
-          </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-primary flex-1 basis-56 sm:flex-none"
+              disabled={planning}
+              onClick={() => void generatePlan()}
+            >
+              {planning ? (
+                <Info size={20} aria-hidden className="animate-spin" />
+              ) : (
+                <Sparkles size={20} aria-hidden />
+              )}
+              {planning ? t('plan.making') : t('plan.remake')}
+            </button>
+            {/* Section 5 "download a softcopy of the finished week" */}
+            <button
+              type="button"
+              className="btn btn-quiet flex-1 basis-56 sm:flex-none"
+              onClick={() => setAskDownload(true)}
+            >
+              <Download size={18} aria-hidden />
+              {t('download.title')}
+            </button>
+          </div>
         ) : null}
         <p className="mt-2 text-sm text-muted">{t('plan.keptNote')}</p>
       </header>
@@ -288,16 +303,32 @@ export function PlanScreen() {
                     ))}
                   </ul>
                 )}
-                <p className="mt-auto flex items-center gap-1 text-xs text-muted">
-                  <Check size={12} aria-hidden />
-                  {list.filter(block => block.status === 'done').length} / {list.length}{' '}
-                  {t('common.done').toLowerCase()}
-                </p>
+                <div className="mt-auto grid gap-2">
+                  <p className="flex items-center gap-1 text-xs text-muted">
+                    <Check size={12} aria-hidden />
+                    {list.filter(block => block.status === 'done').length} / {list.length}{' '}
+                    {t('common.done').toLowerCase()}
+                  </p>
+                  {/* the free hour is shown as a striped band, never by colour alone */}
+                  {free >= 60 ? (
+                    <p className="free-keep">
+                      <ShieldCheck size={14} aria-hidden />
+                      {t('plan.freeKept', { time: formatDuration(free) })}
+                    </p>
+                  ) : (
+                    <p className="free-none">
+                      <TriangleAlert size={14} aria-hidden />
+                      {t('plan.freeTight', { time: formatDuration(free) })}
+                    </p>
+                  )}
+                </div>
               </section>
             );
           })}
         </div>
       )}
+
+      <DownloadPlanDialog open={askDownload} onClose={() => setAskDownload(false)} />
 
       <MoveBlockDialog
         block={moving}

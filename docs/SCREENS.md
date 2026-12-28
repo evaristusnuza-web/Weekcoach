@@ -92,18 +92,34 @@ computer (detected automatically). An **Install** button appears when the browse
 - **Goals advanced**: one bar per goal, `2 of 3 tasks`.
 - The empty state points back to the plan instead of showing zeros.
 
-## 8. Profile — `screens/Profile.tsx`
+## 8. Settings — `screens/Settings.tsx`
 
-- Name (saved to `profiles`), practice-mode or signed-in-as line, **Sign out**.
-- Language (English / Français) and theme (system / light / dark), both saved.
-- Week summary: sleep hours, duties count, goals and placed blocks, **Edit my week setup**.
-- App: install button or the manual steps, and online/offline status.
-- Data: **Export my data** (JSON download), **Delete my account and data** behind a
-  confirmation dialog that says it cannot be undone.
+One tab that holds everything that used to need its own place (the old `/profile` link
+redirects here):
+
+- **Appearance**: theme as three pill buttons — System / Light / Dark (a real radiogroup,
+  so a screen reader announces the choice). Dark mode is class-driven, see `index.css`.
+- **Language**: English / Français, saved to the device and to `profiles.language`.
+- **Planning rules**: the two numbers the planner balances with — minutes of rest between
+  items (0–120) and minutes that must stay free every day (0–360). Kept in
+  `localStorage` under `weekcoach.rules`, clamped, with a **Back to 15 and 60** button.
+  Making your plan again uses them straight away.
+- **Download my timetable**: printable page, `.ics` calendar file or `.csv` spreadsheet
+  (see `lib/timetable.ts`), plus **Export my data** for the full JSON backup.
+- **My week**: sleep hours, duties, goals, tasks and placed blocks, with **Edit my week setup**.
+- **Account**: name (saved to `profiles`), practice-mode or signed-in-as line, **Sign out**,
+  and **Delete my account and data** behind a confirmation dialog that says it cannot be undone.
+- **The app**: install button or the manual steps, online/offline status, where the data lives.
+- **About**: what version 1 is, and that it asks for no card — no payments and no AI in
+  this version.
 
 ## Shared behaviour
 
-- `AppShell`: side menu ≥768px, bottom bar under it, sticky phone header, offline strip.
+- `AppShell`: five tabs — Today, Week, Goals, Progress, **Settings** — as a side menu ≥768px
+  and a bottom bar below it. The phone header shows the app name, the week on screen
+  (`22 Dec – 28 Dec`) and a single settings button.
+- Offline strip, hero card at the top of each screen (`card-hero`), and chips that show the
+  current theme, language and rules without relying on colour alone.
 - `Toaster`: every action answers back; deletions carry **Undo**.
 - `Modal`: focus moves in, Escape and the backdrop close it, body scroll is locked.
 - Focus rings, `aria-pressed`, `aria-label`s, `role="progressbar"` with values, and labels on
