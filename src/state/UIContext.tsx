@@ -1,3 +1,5 @@
+import { DEFAULT_REMINDER, saneReminder, type ReminderSettings } from '../lib/reminders';
+import { PERIOD_KINDS, type PeriodKind } from '../lib/period';
 import { DEFAULT_PROTECT, saneProtect, type ProtectSettings } from '../lib/rules';
 import {
   createContext,
@@ -65,6 +67,12 @@ export interface CoachSettings {
 export const DEFAULT_COACH: CoachSettings = { suggestions: true, askTiming: true };
 
 interface UIValue {
+  /** version 2: the daily nudge, if the person asked for one */
+  reminder: ReminderSettings;
+  setReminder(patch: Partial<ReminderSettings>): void;
+  /** which span the Month & Goals screen opens on (version 3) */
+  period: PeriodKind;
+  setPeriod(next: PeriodKind): void;
   theme: ThemeChoice;
   setTheme(next: ThemeChoice): void;
   isDark: boolean;
@@ -83,6 +91,8 @@ const UIContext = createContext<UIValue | null>(null);
 const THEME_KEY = 'weekcoach.theme';
 const RULES_KEY = 'weekcoach.rules';
 const COACH_KEY = 'weekcoach.coach';
+const PERIOD_KEY = 'weekcoach.period';
+const REMINDER_KEY = 'weekcoach.reminder';
 
 function readTheme(): ThemeChoice {
   try {
@@ -99,6 +109,26 @@ function clamp(value: unknown, limit: { min: number; max: number }, fallback: nu
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(limit.max, Math.max(limit.min, Math.round(n)));
+}
+
+/** What was saved about the daily nudge, or nothing at all. */
+function readReminder(): ReminderSettings {
+  try {
+    const saved = localStorage.getItem(REMINDER_KEY);
+    return saved ? saneReminder(JSON.parse(saved)) : DEFAULT_REMINDER;
+  } catch {
+    return DEFAULT_REMINDER;
+  }
+}
+
+/** The last period the person was looking at, or 'month' on a fresh device. */
+function readPeriod(): PeriodKind {
+  try {
+    const saved = localStorage.getItem(PERIOD_KEY);
+    return saved && PERIOD_KINDS.includes(saved as PeriodKind) ? (saved as PeriodKind) : 'month';
+  } catch {
+    return 'month';
+  }
 }
 
 function readCoach(): CoachSettings {
@@ -132,6 +162,8 @@ function readRules(): PlanRules {
 
 export function UIProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeChoice>(readTheme);
+  const [period, setPeriodState] = useState<PeriodKind>(readPeriod);
+  const [reminder, setReminderState] = useState<ReminderSettings>(readReminder);
   const [rules, setRulesState] = useState<PlanRules>(readRules);
   const [coach, setCoachState] = useState<CoachSettings>(readCoach);
   const [isDark, setIsDark] = useState(false);
@@ -171,6 +203,28 @@ export function UIProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
   }, [rules]);
+
+  const setReminder = useCallback((patch: Partial<ReminderSettings>) => {
+    setReminderState(current => {
+      const next = saneReminder({ ...current, ...patch });
+      try {
+        localStorage.setItem(REMINDER_KEY, JSON.stringify(next));
+      } catch {
+        /* a nudge is not worth breaking the app over */
+      }
+      return next;
+    });
+  }, []);
+
+  const setPeriod = useCallback((next: PeriodKind) => {
+    if (!PERIOD_KINDS.includes(next)) return;
+    setPeriodState(next);
+    try {
+      localStorage.setItem(PERIOD_KEY, next);
+    } catch {
+      /* a preference is not worth an error message */
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -244,6 +298,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<UIValue>(
     () => ({
+      reminder,
+      setReminder,
+      period,
+      setPeriod,
       theme,
       setTheme,
       isDark,
@@ -258,6 +316,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
       dismissToast,
     }),
     [
+      reminder,
+      setReminder,
+      period,
+      setPeriod,
       theme,
       setTheme,
       isDark,

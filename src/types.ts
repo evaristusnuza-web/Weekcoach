@@ -42,12 +42,20 @@ export interface Activity {
   duration_minutes: number;
 }
 
+/** How long a goal runs: one week, or a whole month, quarter or year. */
+export type GoalPeriod = 'week' | 'month' | 'quarter' | 'year';
+
 export interface Goal {
   id: string;
   user_id: string;
   week_start: ISODate;
   title: string;
   priority: Priority;
+  /**
+   * version 3. Missing on goals written by version 1, where every goal was a
+   * week goal, so an old row keeps working unchanged.
+   */
+  period?: GoalPeriod;
 }
 
 export interface Task {

@@ -18,7 +18,17 @@ import {
   type PlannerObligation,
   type PlannerTask,
 } from '../lib/planner';
+import { goalShowsIn, goalWeekStartFor } from '../lib/goals';
 import { factorTable } from '../lib/coach';
+import {
+  DEFAULT_AI_PROFILE,
+  observedFacts,
+  saneProfile,
+  statedFact,
+  type AIProfile,
+} from '../lib/memory';
+import { dueReminder, nudgeMessage, type NudgeMessage } from '../lib/reminders';
+import { isRating, saneRatings, type Rating, type RatingMap } from '../lib/ratings';
 import { addDays, durationMinutes, mondayOf, toMinutes, todayISO, weekDates } from '../lib/time';
 import type { TableName } from '../data/repository';
 import type { UnplacedItem } from '../types';
@@ -26,6 +36,7 @@ import type {
   Activity,
   BlockType,
   Goal,
+  GoalPeriod,
   ISODate,
   Obligation,
   PlanBlock,
@@ -55,6 +66,19 @@ const snapshotKey = (userId: string) => `weekcoach.snapshot.${userId}`;
  * and it is what the coach learns from (src/lib/coach.ts).
  */
 const actualKey = (userId: string) => `weekcoach.actual.${userId}`;
+const aiKey = (userId: string) => `weekcoach.ai.${userId}`;
+const ratingsKey = (userId: string) => `weekcoach.ratings.${userId}`;
+
+/**
+ * The small part of the browser notification API this app uses, written out here
+ * instead of pulled from a package. The app has to keep working where it is
+ * missing - older browsers, and the test environment - and that is normal.
+ */
+interface Notifier {
+  permission: string;
+  new (title: string, options?: { body?: string }): unknown;
+}
+const notifier = (globalThis as { Notification?: Notifier }).Notification;
 
 interface Snapshot {
   at: string;
@@ -89,6 +113,7 @@ interface WeekValue {
   obligations: Obligation[];
   activities: Activity[];
   goals: Goal[]; // goals of the week on screen
+  allGoals: Goal[]; // every goal on this account, whatever period it covers
   tasks: Task[]; // tasks that belong to those goals
   blocks: PlanBlock[]; // plan blocks inside the week on screen
   allBlocks: PlanBlock[]; // every block, used for the streak
@@ -115,7 +140,13 @@ interface WeekValue {
   }): Promise<boolean>;
   removeActivity(id: string): Promise<void>;
 
-  saveGoal(input: { id?: string; title: string; priority: Priority }): Promise<boolean>;
+  saveGoal(input: {
+    id?: string;
+    title: string;
+    priority: Priority;
+    /** version 3: how long this goal runs. Missing keeps the old value. */
+    period?: GoalPeriod;
+  }): Promise<boolean>;
   removeGoal(id: string): Promise<void>;
 
   saveTask(input: {
@@ -141,6 +172,23 @@ interface WeekValue {
   actuals: Record<string, number>;
   markActual(id: string, minutes: number): void;
   clearActuals(): void;
+
+  /** the AI profile: what the app knows, on this device (version 3) */
+  ai: AIProfile;
+  setAI(patch: Partial<AIProfile>): void;
+  addStatedFact(text: string): void;
+  toggleFact(id: string): void;
+  removeFact(id: string): void;
+  /** look at this week again and write down what it shows */
+  studyWeek(): void;
+  resetAI(): void;
+
+  /** version 3: how the week actually felt, day by day */
+  ratings: RatingMap;
+  /** rate a day, or pass null to take the answer back */
+  rateDay(date: ISODate, rating: Rating | null): void;
+  /** the words of the nudge that went out today, so the screen can show them */
+  lastNudge: NudgeMessage | null;
 }
 
 const WeekContext = createContext<WeekValue | null>(null);
@@ -155,18 +203,44 @@ const emptyProfile = (userId: string): Profile => ({
 
 export function WeekProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { toast, online, rules, coach } = useUI();
+  const { toast, online, rules, coach, reminder, setReminder } = useUI();
   const { t, tList, dayNames, lang, setLang } = useI18n();
   const userId = user?.id ?? null;
 
   const [loading, setLoading] = useState(true);
   const [actuals, setActuals] = useState<Record<string, number>>({});
+  const [ai, setAIState] = useState<AIProfile>(DEFAULT_AI_PROFILE);
+  const aiRef = useRef<AIProfile>(DEFAULT_AI_PROFILE);
+  aiRef.current = ai;
+  /** version 3: how each day of the week actually felt, 1 to 5 */
+  const [ratings, setRatings] = useState<RatingMap>({});
+  const ratingsRef = useRef<RatingMap>({});
+  ratingsRef.current = ratings;
+  /** the words of the nudge that went out today, so a screen can show them */
+  const [lastNudge, setLastNudge] = useState<NudgeMessage | null>(null);
+  const profileRef = useRef<Profile | null>(null);
   const [ready, setReady] = useState(false);
   const [planning, setPlanning] = useState(false);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfileState] = useState<Profile | null>(null);
+  /**
+   * The same setter, with one extra job: remember the value in a ref, so the
+   * "study this week" callback below always reads the current sleep window
+   * instead of the one from the render it was created in.
+   */
+  const setProfile = useCallback(
+    (next: Profile | null | ((p: Profile | null) => Profile | null)) => {
+      setProfileState(prev => {
+        const value = typeof next === 'function' ? next(prev) : next;
+        profileRef.current = value;
+        return value;
+      });
+    },
+    [],
+  );
   const [obligations, setObligations] = useState<Obligation[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [allGoals, setAllGoals] = useState<Goal[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [allBlocks, setAllBlocks] = useState<PlanBlock[]>([]);
   const [weekStart, setWeekStart] = useState<ISODate>(() => mondayOf(todayISO()));
@@ -226,12 +300,14 @@ export function WeekProvider({ children }: { children: ReactNode }) {
           repository.list('tasks', userId),
           repository.list('plan_blocks', userId),
         ]);
-      const weekGoals = allGoals.filter(goal => goal.week_start === weekStart);
+      // a month goal shows in every week of its month; a week goal only its own
+      const weekGoals = allGoals.filter(goal => goalShowsIn(goal, weekStart));
       const goalIds = new Set(weekGoals.map(goal => goal.id));
       setProfile(nextProfile);
       setObligations(storedObligations);
       setActivities(storedActivities);
       setGoals(weekGoals);
+      setAllGoals(allGoals);
       setTasks(allTasks.filter(task => goalIds.has(task.goal_id)));
       setAllBlocks(storedBlocks);
       setPlanReport(readReport(userId, weekStart));
@@ -276,12 +352,13 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       const raw = localStorage.getItem(snapshotKey(id));
       if (!raw) return false;
       const snapshot = JSON.parse(raw) as Snapshot;
-      const weekGoals = snapshot.goals.filter(goal => goal.week_start === weekStart);
+      const weekGoals = snapshot.goals.filter(goal => goalShowsIn(goal, weekStart));
       const goalIds = new Set(weekGoals.map(goal => goal.id));
       setProfile(snapshot.profile);
       setObligations(snapshot.obligations ?? []);
       setActivities(snapshot.activities ?? []);
       setGoals(weekGoals);
+      setAllGoals(snapshot.goals);
       setTasks((snapshot.tasks ?? []).filter(task => goalIds.has(task.goal_id)));
       setAllBlocks(snapshot.blocks ?? []);
       setReady(true);
@@ -467,7 +544,12 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       const payload = {
         title: input.title.trim(),
         priority: input.priority,
-        week_start: weekStart,
+        period: input.period,
+        // A long goal is anchored on the first week of its period, so every week
+        // you scroll through agrees on which month or quarter it belongs to.
+        week_start: input.id
+          ? (goals.find(goal => goal.id === input.id)?.week_start ?? weekStart)
+          : goalWeekStartFor(input.period ?? 'week', weekStart),
       };
       try {
         if (input.id) await repository.update('goals', input.id, payload);
@@ -825,6 +907,187 @@ export function WeekProvider({ children }: { children: ReactNode }) {
     }
   }, [userId, writeActuals]);
 
+  /* ---------------- the AI profile (version 3, this device only) --------- */
+
+  /**
+   * Read the profile back. It is stored per person, and always passed through
+   * saneProfile, so a value written by hand (or by an older version of the app)
+   * cannot break a screen.
+   */
+  useEffect(() => {
+    if (!userId) {
+      setAIState(DEFAULT_AI_PROFILE);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(aiKey(userId));
+      setAIState(raw ? saneProfile(JSON.parse(raw)) : DEFAULT_AI_PROFILE);
+    } catch {
+      setAIState(DEFAULT_AI_PROFILE);
+    }
+  }, [userId]);
+
+  /**
+   * The day ratings, and the daily nudge.
+   *
+   * Both are deliberately device-only. A rating is a feeling and a nudge is a
+   * promise to yourself: neither belongs in a cloud table, and neither needs one.
+   */
+  useEffect(() => {
+    if (!userId) {
+      setRatings({});
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(ratingsKey(userId));
+      setRatings(saved ? saneRatings(JSON.parse(saved)) : {});
+    } catch {
+      setRatings({});
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      localStorage.setItem(ratingsKey(userId), JSON.stringify(ratings));
+    } catch {
+      /* a rating is not worth a message */
+    }
+  }, [ratings, userId]);
+
+  /**
+   * The nudge itself. It only runs while this tab is open, because there is no
+   * server and no push service - which is also why it can never reach somebody
+   * else's device. Once a day, at the hour that was chosen, and it writes down
+   * that it fired so the same nudge is not repeated.
+   */
+  useEffect(() => {
+    if (!reminder.on || !today) return;
+
+    const fire = () => {
+      const nudge = dueReminder(reminder, today, new Date(), Boolean(notifier));
+      if (!nudge.due) return;
+      const message = nudgeMessage(blocks, today);
+      setLastNudge(message);
+      setReminder({ lastFired: today });
+      try {
+        if (notifier && notifier.permission === 'granted') {
+          new notifier(t(message.titleKey), { body: t(message.bodyKey, message.vars) });
+        }
+      } catch {
+        /* a browser that refuses to notify is not a problem to show the person */
+      }
+    };
+
+    fire();
+    // and then every five minutes, so a nudge set for 08:00 still arrives when the
+    // app was already sitting open when the hour struck
+    const timer = setInterval(fire, 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [reminder, today, blocks, setReminder, t]);
+
+  const writeAI = useCallback(
+    (next: AIProfile) => {
+      setAIState(next);
+      if (!userId) return;
+      try {
+        localStorage.setItem(aiKey(userId), JSON.stringify(next));
+      } catch {
+        /* the profile is a helper; a full device store must not break the app */
+      }
+    },
+    [userId],
+  );
+
+  const setAI = useCallback(
+    (patch: Partial<AIProfile>) => {
+      writeAI({ ...aiRef.current, ...patch });
+    },
+    [writeAI],
+  );
+
+  const addStatedFact = useCallback(
+    (text: string) => {
+      if (!text.trim()) return;
+      const current = aiRef.current;
+      writeAI({
+        ...current,
+        facts: [statedFact(text, todayISO()), ...current.facts].slice(0, 40),
+        savedAt: todayISO(),
+      });
+    },
+    [writeAI],
+  );
+
+  const toggleFact = useCallback(
+    (id: string) => {
+      const current = aiRef.current;
+      writeAI({
+        ...current,
+        facts: current.facts.map(fact => (fact.id === id ? { ...fact, on: !fact.on } : fact)),
+      });
+    },
+    [writeAI],
+  );
+
+  const removeFact = useCallback(
+    (id: string) => {
+      const current = aiRef.current;
+      writeAI({ ...current, facts: current.facts.filter(fact => fact.id !== id) });
+    },
+    [writeAI],
+  );
+
+  /**
+   * What the week shows, written down as facts. Learned facts are replaced each
+   * time (they are a reading of the data, not a note), stated facts are kept.
+   */
+  const studyWeek = useCallback(() => {
+    const current = aiRef.current;
+    const profileData = profileRef.current;
+    if (!profileData) return;
+    const factors = factorTable(blocks, actuals).filter(
+      entry => entry.factor >= 1.15 || entry.factor <= 0.85,
+    );
+    const fresh = observedFacts(
+      {
+        blocks,
+        actuals,
+        sleepStart: profileData.sleep_start,
+        sleepEnd: profileData.sleep_end,
+        factors,
+      },
+      todayISO(),
+    );
+    const kept = current.facts.filter(fact => fact.source === 'stated');
+    writeAI({
+      ...current,
+      facts: [...fresh, ...kept].slice(0, 40),
+      weeksStudied: current.weeksStudied + 1,
+      savedAt: todayISO(),
+    });
+  }, [blocks, actuals, writeAI]);
+
+  const rateDay = useCallback((date: ISODate, rating: Rating | null) => {
+    setRatings(current => {
+      const next = { ...current };
+      if (rating === null || !isRating(rating)) delete next[date];
+      else next[date] = rating;
+      return next;
+    });
+  }, []);
+
+  const resetAI = useCallback(() => {
+    writeAI({ ...DEFAULT_AI_PROFILE, facts: [] });
+    if (userId) {
+      try {
+        localStorage.removeItem(aiKey(userId));
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [userId, writeAI]);
+
   const exportData = useCallback(() => {
     const payload = {
       app: 'WeekCoach',
@@ -838,6 +1101,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
         tasks,
         plan_blocks: allBlocks,
         actual_minutes: actuals,
+        ratings,
       },
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -866,8 +1130,11 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       }
     }
     setActuals({});
+    setAIState(DEFAULT_AI_PROFILE);
     try {
       localStorage.removeItem(actualKey(userId));
+      localStorage.removeItem(aiKey(userId));
+      localStorage.removeItem(ratingsKey(userId));
     } catch {
       /* ignore */
     }
@@ -875,6 +1142,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
     setObligations([]);
     setActivities([]);
     setGoals([]);
+    setAllGoals([]);
     setTasks([]);
     setAllBlocks([]);
     setReady(false);
@@ -906,7 +1174,9 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       obligations,
       activities,
       goals,
+      allGoals,
       tasks,
+
       blocks,
       allBlocks,
       planReport,
@@ -933,6 +1203,16 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       actuals,
       markActual,
       clearActuals,
+      ai,
+      setAI,
+      addStatedFact,
+      toggleFact,
+      removeFact,
+      studyWeek,
+      resetAI,
+      ratings,
+      rateDay,
+      lastNudge,
     }),
     [
       loading,
@@ -945,6 +1225,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       obligations,
       activities,
       goals,
+      allGoals,
       tasks,
       blocks,
       allBlocks,
@@ -972,6 +1253,16 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       actuals,
       markActual,
       clearActuals,
+      ai,
+      setAI,
+      addStatedFact,
+      toggleFact,
+      removeFact,
+      studyWeek,
+      resetAI,
+      ratings,
+      rateDay,
+      lastNudge,
     ],
   );
 

@@ -8,7 +8,10 @@
 import type { ISODate } from '../types';
 import { addDays, dateFromISO, isoDate, mondayOf } from './time';
 
-export type PeriodKind = 'week' | 'month' | 'quarter' | 'year';
+import type { GoalPeriod } from '../types';
+
+/** The same four words the goals table stores; named for date arithmetic here. */
+export type PeriodKind = GoalPeriod;
 
 export const PERIOD_KINDS: PeriodKind[] = ['week', 'month', 'quarter', 'year'];
 

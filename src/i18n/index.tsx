@@ -45,6 +45,8 @@ interface I18nValue {
   tList(path: string): string[];
   dayNames: { short: string[]; long: string[] };
   months: string[];
+  /** the twelve months abbreviated - used by a month or week heading */
+  shortMonths: string[];
   /** "Today", "Tomorrow" or "Thu 24 Dec" - in the language on screen. */
   dayLabel(iso: ISODate, from?: ISODate): string;
 }
@@ -116,6 +118,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       tList,
       dayNames: { short: dict.days.short, long: dict.days.long },
       months: dict.months,
+      shortMonths: dict.shortMonths,
       dayLabel,
     };
   }, [lang, setLang]);
