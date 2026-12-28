@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { CoachReview } from '../components/CoachReview';
 import { EmptyState, Stat } from '../components/Feedback';
+import { RatingsCard } from '../components/Ratings';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
 import { bestStreak, currentStreak, doneDatesOf, weekStats } from '../lib/stats';
@@ -43,6 +44,8 @@ export function ProgressScreen() {
             </Link>
           }
         />
+        {/* a week with no plan can still be answered - that is often the point */}
+        <RatingsCard />
       </div>
     );
   }
@@ -107,6 +110,8 @@ export function ProgressScreen() {
           hint={t('progress.minutesDone', { n: stats.minutesDone })}
         />
       </div>
+
+      <RatingsCard />
 
       <CoachReview />
 

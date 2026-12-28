@@ -195,7 +195,12 @@ export function PlanScreen() {
                         a: warning.title,
                         day: dayLabel(warning.day),
                       })
-                    : t('plan.warnFull', { day: dayLabel(warning.day) })}
+                    : warning.kind === 'rule'
+                      ? t('plan.warnRule', {
+                          title: warning.title,
+                          day: dayLabel(warning.day),
+                        })
+                      : t('plan.warnFull', { day: dayLabel(warning.day) })}
               </li>
             ))}
           </ul>

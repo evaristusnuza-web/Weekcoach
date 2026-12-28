@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  BellRing,
   CalendarDays,
   Check,
   Database,
@@ -20,13 +21,14 @@ import {
   Sun,
   SunMoon,
   Trash2,
+  TriangleAlert,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/Block';
 import { DownloadPlanDialog } from '../components/DownloadPlan';
 import { learnedFactors } from '../lib/coach';
-import { NumberField, SwitchField, TextField } from '../components/Field';
+import { NumberField, SwitchField, TextField, TimeField } from '../components/Field';
 import { useAuth } from '../state/AuthContext';
 import { useWeek } from '../state/WeekContext';
 import { RULE_LIMITS, useUI, type ThemeChoice } from '../state/UIContext';
@@ -130,8 +132,44 @@ export function SettingsScreen() {
     actuals,
     clearActuals,
   } = useWeek();
-  const { theme, setTheme, rules, setRules, resetRules, coach, setCoach, online, toast } = useUI();
+  const {
+    theme,
+    setTheme,
+    rules,
+    setRules,
+    resetRules,
+    coach,
+    setCoach,
+    reminder,
+    setReminder,
+    online,
+    toast,
+  } = useUI();
   const { t, lang, setLang, dayNames } = useI18n();
+  const [permission, setPermission] = useState<string>(
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+  );
+  const notifierMissing = typeof Notification === 'undefined';
+
+  /**
+   * Ask the browser for permission. This only ever happens when the person presses
+   * the switch or the button, which is the whole point: a website must not be able
+   * to talk to them unprompted.
+   */
+  const askForPermission = () => {
+    if (notifierMissing) {
+      setReminder({ asked: true });
+      return;
+    }
+    void Notification.requestPermission()
+      .then(next => {
+        setPermission(next);
+        setReminder({ asked: true });
+      })
+      .catch(() => {
+        setReminder({ asked: true });
+      });
+  };
   const navigate = useNavigate();
 
   const [name, setName] = useState(profile?.name ?? user?.name ?? '');
@@ -327,6 +365,57 @@ export function SettingsScreen() {
           </button>
         ) : null}
         <p className="text-sm text-muted">{t('coach.whereDataGoes')}</p>
+      </Section>
+
+      {/* version 2: a daily nudge, local only, asked for out loud */}
+      <Section icon={BellRing} title={t('reminders.title')} help={t('reminders.intro')}>
+        <SwitchField
+          label={t('reminders.switchLabel')}
+          help={t('reminders.support')}
+          checked={reminder.on}
+          onLabel={t('common.on')}
+          offLabel={t('common.off')}
+          onChange={on => {
+            setReminder({ on });
+            if (on && !reminder.asked) askForPermission();
+          }}
+        />
+        {reminder.on ? (
+          <>
+            <TimeField
+              label={t('reminders.time')}
+              value={reminder.at}
+              onChange={at => setReminder({ at })}
+            />
+            <div className="text-sm text-muted">
+              {notifierMissing ? (
+                <p className="flex items-center gap-2">
+                  <TriangleAlert size={16} aria-hidden className="text-warn" />
+                  {t('reminders.missing')}
+                </p>
+              ) : permission === 'denied' ? (
+                <p className="flex items-center gap-2">
+                  <TriangleAlert size={16} aria-hidden className="text-warn" />
+                  {t('reminders.blocked')}
+                </p>
+              ) : permission === 'granted' ? (
+                <p className="flex items-center gap-2">
+                  <Check size={16} aria-hidden className="text-success" />
+                  {t('reminders.asked')}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={askForPermission}
+                  className="btn btn-quiet btn-sm min-h-12"
+                >
+                  {t('reminders.ask')}
+                </button>
+              )}
+              {reminder.lastFired === today ? <p className="mt-2">{t('reminders.fired')}</p> : null}
+            </div>
+          </>
+        ) : null}
       </Section>
 
       <Section icon={Download} title={t('download.title')} help={t('download.intro')}>

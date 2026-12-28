@@ -1,9 +1,11 @@
 import { NavLink } from 'react-router-dom';
 import {
+  Brain,
   CalendarDays,
   Info,
   LayoutDashboard,
   Settings2,
+  ShieldCheck,
   Sun,
   Target,
   TrendingUp,
@@ -24,15 +26,17 @@ interface NavItem {
 }
 
 /**
- * The five tabs (section 5). Profile, language, theme and the planner rules all
- * live inside Settings, so nothing else needs a place in the menu.
+ * The menu. Today, the week, goals, the rules that protect your time, what the
+ * app learned about you, and your numbers. Profile, language and theme live
+ * inside Settings (the gear), so they do not need a place here.
  */
 const NAV: NavItem[] = [
   { to: '/today', labelKey: 'nav.today', icon: Sun },
   { to: '/week', labelKey: 'nav.week', icon: CalendarDays },
   { to: '/goals', labelKey: 'nav.goals', icon: Target },
+  { to: '/rules', labelKey: 'nav.rules', icon: ShieldCheck },
+  { to: '/ai', labelKey: 'nav.ai', icon: Brain },
   { to: '/progress', labelKey: 'nav.progress', icon: TrendingUp },
-  { to: '/settings', labelKey: 'nav.settings', icon: Settings2 },
 ];
 
 /** "22 Dec – 28 Dec" in the language on screen. */

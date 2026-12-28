@@ -8,6 +8,8 @@ import { GoalsScreen } from './screens/Goals';
 import { PlanScreen } from './screens/Plan';
 import { TodayScreen } from './screens/Today';
 import { ProgressScreen } from './screens/Progress';
+import { RulesScreen } from './screens/Rules';
+import { AIProfileScreen } from './screens/AIProfile';
 import { SettingsScreen } from './screens/Settings';
 import { useAuth } from './state/AuthContext';
 import { useWeek } from './state/WeekContext';
@@ -75,6 +77,10 @@ export default function App() {
           <Route path="week" element={<PlanScreen />} />
           <Route path="goals" element={<GoalsScreen />} />
           <Route path="progress" element={<ProgressScreen />} />
+          {/* version 2: protected rules, the workload detector, timetable import */}
+          <Route path="rules" element={<RulesScreen />} />
+          {/* version 3: what the app learned, and the controls over it */}
+          <Route path="ai" element={<AIProfileScreen />} />
           <Route path="settings" element={<SettingsScreen />} />
           {/* Profile used to be its own tab; it lives inside Settings now. */}
           <Route path="profile" element={<Navigate to="/settings" replace />} />
