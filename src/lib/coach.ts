@@ -127,19 +127,26 @@ function roomiestDay(input: CoachInput, avoid: ISODate): ISODate | null {
   return best;
 }
 
-/**
- * How much longer a kind of block really runs, from the person's own answers.
- * Returns e.g. [{ type: 'goal_task', factor: 1.3, samples: 4 }].
- */
-export function learnedFactors(input: CoachInput): {
+export interface LearnedFactor {
   type: BlockType;
+  /** 1.25 means "this kind of block runs a quarter longer than planned" */
   factor: number;
   samples: number;
-}[] {
-  const actuals = input.actuals ?? {};
+}
+
+/**
+ * The raw comparison: for every block with a real answer, planned minutes
+ * against actual minutes, grouped by kind. Kept separate from `learnedFactors`
+ * so the planner can use it too.
+ */
+export function factorTable(
+  blocks: PlanBlock[],
+  actuals?: Record<string, number>,
+): LearnedFactor[] {
+  const measured = actuals ?? {};
   const buckets = new Map<BlockType, { planned: number; real: number; samples: number }>();
-  for (const block of input.blocks) {
-    const real = actuals[block.id];
+  for (const block of blocks) {
+    const real = measured[block.id];
     if (!real || real <= 0) continue;
     const planned = durationMinutes(block.start_time, block.end_time);
     if (planned <= 0) continue;
@@ -155,8 +162,19 @@ export function learnedFactors(input: CoachInput): {
       type,
       factor: Math.round((value.real / value.planned) * 20) / 20, // steps of 5%
       samples: value.samples,
-    }))
-    .filter(entry => entry.factor >= 1.15 || entry.factor <= 0.85);
+    }));
+}
+
+/**
+ * How much longer a kind of block really runs, from the person's own answers.
+ * Returns e.g. [{ type: 'goal_task', factor: 1.3, samples: 4 }].
+ * Only kinds that are clearly off (15% or more) are returned: a 4% wobble is
+ * not worth changing a plan over.
+ */
+export function learnedFactors(input: CoachInput): LearnedFactor[] {
+  return factorTable(input.blocks, input.actuals).filter(
+    entry => entry.factor >= 1.15 || entry.factor <= 0.85,
+  );
 }
 
 /** The proposals, most useful first. Never more than `limit` (default 3). */

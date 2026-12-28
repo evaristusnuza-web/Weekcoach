@@ -101,7 +101,9 @@ export interface PlannedBlock {
 export type PlannerWarning =
   | { kind: 'clash'; day: ISODate; titles: string[] }
   | { kind: 'sleep'; day: ISODate; title: string }
-  | { kind: 'full'; day: ISODate };
+  | { kind: 'full'; day: ISODate }
+  /** a duty sits inside a protected window (version 2 rules) */
+  | { kind: 'rule'; day: ISODate; title: string };
 
 export interface UnplacedItem {
   type: BlockType;

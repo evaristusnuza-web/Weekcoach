@@ -29,6 +29,7 @@ import type {
   PlannedBlock,
   UnplacedItem,
 } from '../types';
+import { blockedWindows, inPeak, itemLimit, peakWindow, type ProtectSettings } from './rules';
 
 export interface PlannerObligation {
   id: string;
@@ -66,6 +67,18 @@ export interface PlannerInput {
   existing?: PlanBlock[];
   minGap?: number;
   dailyRestMinutes?: number;
+  /**
+   * Protected rules (version 2). New work is never placed inside a protected
+   * window; a duty the person already typed still lands where it must, and the
+   * plan says so.
+   */
+  protect?: ProtectSettings;
+  /**
+   * Size multipliers learned from the person's own "how long did it really take"
+   * answers, e.g. { goal_task: 1.25 }. Obligations are never resized - they are
+   * fixed by the clock.
+   */
+  factors?: Partial<Record<BlockType, number>>;
 }
 
 export interface PlannerOutput {
@@ -95,7 +108,10 @@ export function awakeWindows(sleepStart: HHMM, sleepEnd: HHMM): Interval[] {
 
 interface DayState {
   date: ISODate;
-  awake: Interval[];
+  awake: Interval[]; // already stripped of protected windows
+  protected: Interval[]; // where the person asked for nothing new
+  peak: Interval | null; // the window the important work should prefer
+  limit: number | null; // at most this many flexible items
   busy: Interval[]; // fixed: obligations, kept blocks, newly placed blocks
   used: number; // minutes of awake time taken by blocks
   perSource: Record<string, number>; // items of one source on this day
@@ -110,44 +126,89 @@ const awakeTotal = (day: DayState) => day.awake.reduce((sum, i) => sum + (i.end 
  * `minGap` is respected next to a neighbouring block, but not at the very
  * start or end of the day - using the first minute after waking up is fine.
  */
-function findSlot(day: DayState, minutes: number, minGap: number): number | null {
-  for (const slot of subtractIntervals(day.awake, day.busy)) {
+/**
+ * The free stretches of a day, in minutes, with the gap already respected.
+ * `usable` is what a block may actually occupy.
+ */
+function freeParts(day: DayState, minGap: number): Interval[] {
+  return subtractIntervals(day.awake, day.busy).flatMap(slot => {
     let lo = slot.start;
     let hi = slot.end;
     if (day.busy.some(b => b.end === slot.start)) lo += minGap;
     if (day.busy.some(b => b.start === slot.end)) hi -= minGap;
+    return hi - lo >= 0 ? [{ start: lo, end: hi }] : [];
+  });
+}
+
+/** The earliest start that fits, or null. Optionally kept inside one window. */
+function findSlot(
+  day: DayState,
+  minutes: number,
+  minGap: number,
+  inside?: Interval | null,
+): number | null {
+  for (const slot of freeParts(day, minGap)) {
+    const lo = inside ? Math.max(slot.start, inside.start) : slot.start;
+    const hi = inside ? Math.min(slot.end, inside.end) : slot.end;
     if (hi - lo >= minutes) return lo;
   }
   return null;
 }
 
-/**
- * Could this item ever fit in a day of this week? A task longer than the whole
- * awake window can not, whatever else the user does - so we say so clearly.
- */
-function canEverFit(awake: Interval[], minutes: number): boolean {
-  return awake.some(window => window.end - window.start >= minutes);
-}
-
 export function makePlan(input: PlannerInput): PlannerOutput {
   const gap = input.minGap ?? DEFAULT_GAP;
   const dailyRest = input.dailyRestMinutes ?? DEFAULT_DAILY_REST;
+  const factors = input.factors ?? {};
+  /** Round to the nearest 5 minutes so a learned 1.25x does not produce 63 minutes. */
+  const sized = (minutes: number, type: BlockType): number => {
+    const factor = factors[type];
+    if (!factor || factor === 1) return minutes;
+    return Math.max(5, Math.round((minutes * factor) / 5) * 5);
+  };
   const newBlocks: PlannedBlock[] = [];
   const warnings: PlannerWarning[] = [];
   const unplaced: UnplacedItem[] = [];
 
   /* ---- 1. One state object per day, Monday first ---- */
-  const awake = awakeWindows(input.sleepStart, input.sleepEnd);
-  const days: DayState[] = Array.from({ length: 7 }, (_, i) => ({
-    date: addDays(input.weekStart, i),
-    awake,
-    busy: [],
-    used: 0,
-    perSource: {},
-    flexCount: 0,
-    dutySlots: [],
-  }));
+  const rawAwake = awakeWindows(input.sleepStart, input.sleepEnd);
+  const protect = input.protect;
+  const days: DayState[] = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(input.weekStart, i);
+    // new work never lands inside a protected window
+    const blocked = protect ? blockedWindows(protect, date) : [];
+    const awake = blocked.length ? subtractIntervals(rawAwake, blocked) : rawAwake;
+    return {
+      date,
+      awake,
+      protected: blocked,
+      peak: protect ? peakWindow(protect, date) : null,
+      limit: protect ? itemLimit(protect, date) : null,
+      busy: [],
+      used: 0,
+      perSource: {},
+      flexCount: 0,
+      dutySlots: [],
+    };
+  });
   const byDate = new Map(days.map(d => [d.date, d]));
+  /** the roomiest stretch of the week, only used to explain what cannot fit */
+  const bestWindow = Math.max(
+    0,
+    ...days.map(day => Math.max(0, ...day.awake.map(w => w.end - w.start), 0)),
+  );
+  /**
+   * Could this item ever fit on some day of this week? A task longer than the
+   * whole free stretch can not, whatever else happens - so we say that clearly
+   * instead of blaming the week for being full.
+   */
+  const canEverFitAnywhere = (minutes: number) => bestWindow >= minutes;
+  /**
+   * Why did this not fit? "too_long" only when there is real free time somewhere
+   * and the item is still bigger than it - otherwise the honest answer is that
+   * the week has no room left.
+   */
+  const tooLongForAnyDay = (minutes: number, widest: number) =>
+    widest > 0 && !canEverFitAnywhere(minutes) ? 'too_long' : 'no_room';
 
   /**
    * Mark time as taken. A block that runs past midnight also blocks the early
@@ -235,6 +296,14 @@ export function makePlan(input: PlannerInput): PlannerOutput {
       );
       if (insideSleep) warnings.push({ kind: 'sleep', day: date, title: obligation.title });
 
+      // a duty inside a protected window: real life wins, but the plan says so
+      if (protect) {
+        const windows = blockedWindows(protect, date);
+        if (windows.some(w => intervalsOverlap(w.start, w.end, start, Math.min(end, 1440)))) {
+          warnings.push({ kind: 'rule', day: date, title: obligation.title });
+        }
+      }
+
       occupy(date, start, end, obligation.id);
       day.dutySlots.push({ start, end, title: obligation.title });
       newBlocks.push(block('obligation', obligation.id, obligation.title, date, start, end));
@@ -242,18 +311,31 @@ export function makePlan(input: PlannerInput): PlannerOutput {
   }
 
   /* ---- 4. Place one flexible item on the day with the most room left ---- */
-  const place = (sourceId: string, title: string, type: BlockType, minutes: number): boolean => {
+  const place = (
+    sourceId: string,
+    title: string,
+    type: BlockType,
+    minutes: number,
+    preferPeak = false,
+  ): boolean => {
     if (minutes <= 0) return false;
     const candidates = days.flatMap(day => {
-      if (awakeTotal(day) - day.used - minutes < dailyRest) return []; // 1 free hour a day
-      const slot = findSlot(day, minutes, gap);
+      if (awakeTotal(day) - day.used - minutes < dailyRest) return []; // free time a day
+      if (day.limit !== null && day.flexCount >= day.limit) return []; // "at most 4 a day"
+      // When the person said "my best hours are 09:00-12:00", the important work
+      // gets its own candidate inside that window, so it is not lost behind an
+      // earlier fragment of free time.
+      const peakSlot = preferPeak && day.peak ? findSlot(day, minutes, gap, day.peak) : null;
+      const slot = peakSlot ?? findSlot(day, minutes, gap);
       if (slot === null) return [];
+      const fitsSomewhereElse = peakSlot === null && findSlot(day, minutes, gap) !== null;
       return [
         {
           day,
           slot,
           free: awakeTotal(day) - day.used - minutes,
           repeated: (day.perSource[sourceId] ?? 0) > 0,
+          peak: !fitsSomewhereElse && inPeak(day.peak, slot, minutes),
         },
       ];
     });
@@ -262,12 +344,14 @@ export function makePlan(input: PlannerInput): PlannerOutput {
     // Balanced week, in this order:
     //   1. the day with the fewest flexible items (work is spread over the week)
     //   2. a day that does not already hold this same item
-    //   3. the day with the most room left
-    //   4. earlier in the week, then earlier in the day
+    //   3. inside the peak window, when this is the important work and a peak is set
+    //   4. the day with the most room left
+    //   5. earlier in the week, then earlier in the day
     candidates.sort(
       (a, b) =>
         a.day.flexCount - b.day.flexCount ||
         Number(a.repeated) - Number(b.repeated) ||
+        Number(!a.peak) - Number(!b.peak) ||
         b.free - a.free ||
         a.day.date.localeCompare(b.day.date) ||
         a.slot - b.slot,
@@ -290,14 +374,15 @@ export function makePlan(input: PlannerInput): PlannerOutput {
   );
   for (const task of tasks) {
     if (keptTaskIds.has(task.id)) continue;
-    const fitted = place(task.id, task.title, 'goal_task', task.duration_minutes);
+    const needed = sized(task.duration_minutes, 'goal_task');
+    const fitted = place(task.id, task.title, 'goal_task', needed, task.priority === 1);
     if (!fitted) {
       unplaced.push({
         type: 'goal_task',
         source_id: task.id,
         title: task.title,
-        minutes: task.duration_minutes,
-        reason: canEverFit(awake, task.duration_minutes) ? 'no_room' : 'too_long',
+        minutes: needed,
+        reason: tooLongForAnyDay(task.duration_minutes, bestWindow),
       });
     }
   }
@@ -310,14 +395,15 @@ export function makePlan(input: PlannerInput): PlannerOutput {
     const already = keptActivityCount[activity.id] ?? 0;
     const wanted = Math.max(0, Math.min(7, Math.round(activity.times_per_week || 0)) - already);
     for (let i = 0; i < wanted; i++) {
-      const fitted = place(activity.id, activity.title, 'activity', activity.duration_minutes);
+      const needed = sized(activity.duration_minutes, 'activity');
+      const fitted = place(activity.id, activity.title, 'activity', needed);
       if (!fitted) {
         unplaced.push({
           type: 'activity',
           source_id: activity.id,
           title: activity.title,
-          minutes: activity.duration_minutes,
-          reason: canEverFit(awake, activity.duration_minutes) ? 'no_room' : 'too_long',
+          minutes: needed,
+          reason: tooLongForAnyDay(activity.duration_minutes, bestWindow),
         });
         break; // the rest of the same activity will not fit either
       }

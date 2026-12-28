@@ -1,3 +1,4 @@
+import { DEFAULT_PROTECT, saneProtect, type ProtectSettings } from '../lib/rules';
 import {
   createContext,
   useCallback,
@@ -36,9 +37,15 @@ export interface PlanRules {
   minGap: number;
   /** minutes that must stay free every day */
   dailyRest: number;
+  /** version 2: the promises a person protects their week with */
+  protect: ProtectSettings;
 }
 
-export const DEFAULT_RULES: PlanRules = { minGap: 15, dailyRest: 60 };
+export const DEFAULT_RULES: PlanRules = {
+  minGap: 15,
+  dailyRest: 60,
+  protect: DEFAULT_PROTECT,
+};
 export const RULE_LIMITS = {
   minGap: { min: 0, max: 120 },
   dailyRest: { min: 0, max: 360 },
@@ -116,6 +123,7 @@ function readRules(): PlanRules {
     return {
       minGap: clamp(parsed.minGap, RULE_LIMITS.minGap, DEFAULT_RULES.minGap),
       dailyRest: clamp(parsed.dailyRest, RULE_LIMITS.dailyRest, DEFAULT_RULES.dailyRest),
+      protect: saneProtect(parsed.protect),
     };
   } catch {
     return DEFAULT_RULES;
@@ -224,6 +232,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
         patch.dailyRest === undefined
           ? current.dailyRest
           : clamp(patch.dailyRest, RULE_LIMITS.dailyRest, current.dailyRest),
+      protect: patch.protect === undefined ? current.protect : saneProtect(patch.protect),
     }));
   }, []);
 

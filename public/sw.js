@@ -19,25 +19,25 @@ const SHELL = [
   './icons/apple-touch-icon.png',
 ];
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', event => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+      .then(cache => cache.addAll(SHELL))
       .catch(() => undefined),
   );
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
 
@@ -51,25 +51,29 @@ self.addEventListener('fetch', (event) => {
   if (wantsPage) {
     event.respondWith(
       fetch(request)
-        .then((response) => {
+        .then(response => {
           const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
+          caches.open(CACHE).then(cache => cache.put('./index.html', copy));
           return response;
         })
-        .catch(() => caches.match('./index.html').then((cached) => cached || Response.error())),
+        .catch(() => caches.match('./index.html').then(cached => cached || Response.error())),
     );
     return;
   }
 
   // Files (javascript, css, fonts, icons): use the saved copy when we have one.
-  if (url.pathname.includes('/assets/') || url.pathname.includes('/icons/') || /\.(css|js|woff2?)$/.test(url.pathname)) {
+  if (
+    url.pathname.includes('/assets/') ||
+    url.pathname.includes('/icons/') ||
+    /\.(css|js|woff2?)$/.test(url.pathname)
+  ) {
     event.respondWith(
       caches.match(request).then(
-        (cached) =>
+        cached =>
           cached ||
-          fetch(request).then((response) => {
+          fetch(request).then(response => {
             const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
+            caches.open(CACHE).then(cache => cache.put(request, copy));
             return response;
           }),
       ),

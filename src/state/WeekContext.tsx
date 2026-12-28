@@ -18,11 +18,13 @@ import {
   type PlannerObligation,
   type PlannerTask,
 } from '../lib/planner';
+import { factorTable } from '../lib/coach';
 import { addDays, durationMinutes, mondayOf, toMinutes, todayISO, weekDates } from '../lib/time';
 import type { TableName } from '../data/repository';
 import type { UnplacedItem } from '../types';
 import type {
   Activity,
+  BlockType,
   Goal,
   ISODate,
   Obligation,
@@ -153,7 +155,7 @@ const emptyProfile = (userId: string): Profile => ({
 
 export function WeekProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { toast, online, rules } = useUI();
+  const { toast, online, rules, coach } = useUI();
   const { t, tList, dayNames, lang, setLang } = useI18n();
   const userId = user?.id ?? null;
 
@@ -593,7 +595,20 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       duration_minutes: item.duration_minutes,
     }));
 
-    /* Settings -> Planning rules decide the rest between items (see UIContext). */
+    /*
+     * Settings -> Rules decides the rest between items AND the protected windows.
+     * Anything the person confirmed about their own timing (the "how long did it
+     * really take?" answers) is folded in here, so the learning changes future
+     * plans and not just the coach's advice. It only ever sizes flexible work -
+     * a class or a shift stays exactly where the clock puts it.
+     */
+    const factors: Partial<Record<BlockType, number>> = {};
+    if (coach.askTiming) {
+      for (const entry of factorTable(blocks, actuals)) {
+        factors[entry.type] = entry.factor;
+      }
+    }
+
     const result = makePlan({
       weekStart,
       sleepStart: profile.sleep_start,
@@ -604,6 +619,8 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       existing: blocks,
       minGap: rules.minGap,
       dailyRestMinutes: rules.dailyRest,
+      protect: rules.protect,
+      factors,
     });
 
     /* Section 13: a new plan keeps the blocks you finished or moved by hand. */
