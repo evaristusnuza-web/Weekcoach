@@ -300,12 +300,17 @@ product document (empty week, very full week, overlaps, closing the app, offline
 ## 8. Publish the website
 
 ```bash
-npm run build     # creates dist/
+npm run build     # creates dist/ - plain files, nothing to run
 ```
 
-Upload the `dist` folder to any static host (Netlify, Vercel, Cloudflare Pages,
-or GitHub Pages with `base: './'` already set in `vite.config.ts`). HTTPS is required for
-the install-to-home-screen part and for Supabase sign-in.
+Upload `dist` to, or connect the repository to, any static host: **Cloudflare Pages**,
+**Netlify**, **Vercel** or **GitHub Pages**. HTTPS is required for the install-to-home-screen
+part and for Supabase sign-in, and every one of those gives it to you free.
+
+The full step-by-step — the three settings each host needs, why the Node version has to be 22,
+which two keys are safe to put in a host's environment (and which are never), the three Supabase
+clicks you must not skip, and an eight-line checklist for the live site — is in
+**[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 ---
 
