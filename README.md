@@ -1,4 +1,4 @@
-# WeekCoach — version 1
+# WeekCoach — versions 1, 2 and 3
 
 **Plan your week, grow your discipline.**
 
@@ -108,12 +108,20 @@ Short version:
 ```
 src/
   main.tsx            starts the app, loads fonts
-  App.tsx             the routes: /welcome /setup /week /goals /today /progress /profile
+  App.tsx             the routes: /welcome /setup /week /goals /today /progress /rules /ai /settings
   index.css           colours, dark mode, buttons, cards, animations (Tailwind 4)
   types.ts            one type per database table
   lib/
     planner.ts        "Make my plan": duties -> goal tasks -> enjoyed activities
+    rules.ts          the hours you ask to keep free, and the sentences that describe them
+    period.ts         months, quarters and years as weeks (version 3)
+    goals.ts          goals that run longer than a week, and their progress (version 3)
+    estimate.ts       what the week asks for vs what you have, and how to fix it
+    memory.ts         the AI profile: short facts, each one switchable
     coach.ts          the coach: reads the week, proposes (never changes) anything
+    ics.ts            reads a timetable file (.ics or a spreadsheet export) on this device
+    reminders.ts      the daily nudge: when it is due, and what it says
+    ratings.ts        "how did it feel?" - one word per day, and what it shows
     timetable.ts      writes the week as .ics, .csv or a printable page
     stats.ts          completion, goals advanced, streak
     time.ts           HH:MM <-> minutes, Monday-first weeks, interval maths
@@ -130,8 +138,8 @@ src/
     UIContext.tsx     theme, toasts with Undo, online/offline
   i18n/               en.ts and fr.ts - all words in one place
   components/         buttons, fields, switches, dialogs, block cards, coach cards, nav, toasts
-  screens/            the eight screens: sign in, welcome, setup, goals, plan, today,
-                      progress, settings
+  screens/            the ten screens: sign in, welcome, setup, goals, plan, today,
+                      progress, rules & review, AI profile, settings
 supabase/migrations/  the database file you paste into Supabase
 public/               manifest.webmanifest, sw.js (offline), icons/
 test/                 automatic tests
@@ -203,9 +211,58 @@ leave the device) and why the seam is already in place.
 
 ---
 
+### Rules & Review (version 2) — `/rules`
+
+Five rules are yours to set, and the planner obeys them:
+
+| Rule                       | What the planner does with it                      |
+| -------------------------- | -------------------------------------------------- |
+| No work in the evening     | those hours are never offered as space             |
+| No work before (morning)   | the same, on the other end of the day              |
+| A day that stays free      | that day gets no study or goal work at all         |
+| At most a few things a day | a limit on how many separate items land on one day |
+| My best hours              | the important work is offered those windows first  |
+
+The same screen also holds the **workload detector**: it adds up what your week asks for
+(duties, goal tasks, activities — each one stretched by the factor your own finished weeks
+taught the app) and puts it against what your sleep, rest and rules leave available. If the
+week is over full it offers four reversible ways out — move it, split it, drop the least
+important, make a day lighter — each applied through the same functions the buttons on the
+plan use, and each with **Undo** in the toast. Below that, **Bring in a timetable** reads an
+`.ics` or a spreadsheet export _on this device_ and shows you what it found before anything
+is saved.
+
+### AI Profile (version 2) — `/ai`
+
+Not a chatbot: a small, legible model of you. It holds a life role, a sentence about the week,
+and a list of short facts — some you typed ("Sundays are for my family"), some the app measured
+from your own finished plans ("goal tasks take 25% longer than you asked for", 4 answers). Every
+fact has a switch, an owner (**You said** / **Learned**) and a date. Switching a fact off stops
+it moving the plan; forgetting it removes it. Nothing is sent anywhere: no key, no request, and
+the whole profile is a JSON file you can read in **Export**.
+
+### Longer goals (version 3) — `/goals`
+
+A goal can now run a week, a month, a quarter or a year. Long goals are anchored on the first
+Monday _inside_ their period, so they appear in every week of that month instead of vanishing
+after Sunday, and the month card shows the period as weeks with what actually happened in each
+one. `supabase/migrations/0002_goal_period.sql` adds the column — paste it into Supabase if you
+use a real account (practice mode needs nothing).
+
+### Two small, honest extras
+
+- **Daily reminder** (**Settings**): one nudge a day, at the hour you pick, saying how much is
+  planned and how much is done. It only fires while the app is open — there is no server to send
+  anything — and the browser is only asked for permission when you press the switch.
+- **How did it feel?** (**Progress**): one word per finished day. Two answered weeks is the bar
+  before the app will say "_your Fridays run low_", and the answer can always be taken back.
+
+---
+
 ## 5. Check it works by hand
 
-`npm test` runs 68 automatic checks. For the full click-through list, open
+`npm test` runs 234 automatic checks (see **[docs/TESTING.md](docs/TESTING.md)** for what
+each file proves). For the full click-through list, open
 **[docs/TESTING.md](docs/TESTING.md)** — it is the checklist from section 10 of the
 product document (empty week, very full week, overlaps, closing the app, offline, phone).
 

@@ -18,19 +18,24 @@ minutes) and by marking duties as fixed. Named per-rule protection is a version 
 
 ## Version 2 — AI coach, reminders, weekly review
 
-**Already built in this branch** (see [AI.md](AI.md)): the on-device coach — `src/lib/coach.ts`, `CoachCard` on Today and Week, `CoachReview` on Progress, the "how long did it really take?" question, `learnedFactors()`, and the two switches in Settings. A hosted language model, reminders and the calendar reader are still open.
+**Built in this branch** (see [AI.md](AI.md)): the on-device coach (`src/lib/coach.ts`,
+`CoachCard` on Today and Week, `CoachReview` on Progress, the "how long did it really take?"
+question, `learnedFactors()`, the two switches in Settings); **protected rules** and the
+**workload detector** on a `/rules` screen; the **AI profile** on `/ai`; **timetable import**;
+and a **daily reminder** in Settings. Still open: a hosted language model for the wording.
 
 **New pieces**
 
-| Piece           | Where it goes                                             | Notes                                                                                                                                                                                         |
-| --------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Coach service   | `src/lib/coach.ts` (interface) + a Supabase Edge Function | `suggestPlan(input)`, `reviewWeek(input)`. The planner stays the authority; the coach only proposes.                                                                                          |
-| Suggestions UI  | `screens/Plan.tsx`, new `CoachCard`                       | Each suggestion has **Accept** / **Not now**. Nothing changes without a press.                                                                                                                |
-| Weekly review   | `screens/Progress.tsx`                                    | "What worked" and "one thing to try next week".                                                                                                                                               |
-| Reminders       | Edge Function + notification permission                   | Gentle, off by default, one per day maximum.                                                                                                                                                  |
-| Model choice    | one setting (`GEMINI_MODEL`)                              | Section 6 asks for the model name in a single place.                                                                                                                                          |
-| Protected rules | `screens/Settings.tsx` + `src/lib/planner.ts`             | Named rules such as "no work after 18:00" or "Sunday stays free". Version 1 already reserves free minutes per day through Settings → Planning rules; blocking named windows is the next step. |
-| Calendar import | `src/lib/timetable.ts` grows a reader                     | Version 1 only writes `.ics` and `.csv`. Reading an `.ics` back in would fill duties automatically.                                                                                           |
+| Piece                   | Where it went                                         | State                                                                                           |
+| ----------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Coach proposals         | `src/lib/coach.ts`, `CoachCard`, `CoachReview`        | Built. The planner stays the authority; the coach only proposes, and every change has **Undo**. |
+| Weekly review           | `screens/Progress.tsx`                                | Built: what worked, what to try, and the coach's reading of the week.                           |
+| Protected rules         | `src/lib/rules.ts`, `screens/Rules.tsx`, `planner.ts` | Built: evening, morning, a day that stays free, a cap per day, best hours.                      |
+| Workload detector       | `src/lib/estimate.ts`, `screens/Rules.tsx`            | Built: demand against capacity, four reversible ways out, a plan-quality score.                 |
+| AI memory               | `src/lib/memory.ts`, `screens/AIProfile.tsx`          | Built: stated and learned facts, each switchable, all of it on the device.                      |
+| Calendar import         | `src/lib/ics.ts`                                      | Built: `.ics` and spreadsheet exports read on the device, previewed before anything is saved.   |
+| Reminders               | `src/lib/reminders.ts`, Settings                      | Built as a local nudge — no server, no push service, permission asked only when pressed.        |
+| A hosted language model | a Supabase Edge Function + one model setting          | **Open, deliberately.** A paid third party and a privacy decision; see [AI.md](AI.md).          |
 
 **Rules already respected by version 1 that make this safe**
 
@@ -50,10 +55,20 @@ minutes) and by marking duties as fixed. Named per-rule protection is a version 
 
 ## Version 3 — month and year goals, sharing with a counselor
 
-- `goals` needs a period (`week_start` becomes `period_start` + `period`), or a `periods` table.
-- Plans for a month reuse `makePlan()` week by week: it already takes `weekStart` as an argument.
-- Sharing is a new table (`shares`) plus read-only policies for an invited account. Counselors
-  see schedules, not notes.
+**Built:** a goal now carries a period — `week`, `month`, `quarter` or `year` (`Goal.period`,
+added by `supabase/migrations/0002_goal_period.sql`, which has not been run on any project
+yet). `src/lib/period.ts` turns a period into weeks; `src/lib/goals.ts` anchors a long goal on
+the first Monday inside its period and counts its progress in finished minutes per week;
+`/goals` shows the period card, and the day ratings (`src/lib/ratings.ts`) live on Progress.
+
+**Still open:**
+
+- Month-long _plans_: the planner still fills one real week at a time, which is what a person
+  can act on. A month is a view over weeks, and it is built as one.
+- Sharing with a counselor: a new table (`shares`) plus read-only policies for an invited
+  account. Counselors would see schedules, not notes. This needs a decision about who the
+  counselor is in your product, so it has not been invented here.
+- Running the migration against a real Supabase project.
 
 ## Later — Android APK, then iPhone
 
@@ -76,3 +91,7 @@ minutes) and by marking duties as fixed. Named per-rule protection is a version 
 - Virtualise the week grid if a user stores many weeks of blocks.
 - Add a `deleted_at` column if testers ask for longer undo.
 - Consider an install-time check that the migration ran, instead of a toast on the first save.
+- `tsc -b` caches: run `npx tsc -b --force` when you want a clean look at the types (a cached
+  build once reported no errors while a screen was missing an import).
+- The `/rules` screen is doing four jobs (rules, workload, quality, import) and is the first
+  candidate for splitting into components.

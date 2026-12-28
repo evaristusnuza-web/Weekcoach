@@ -85,10 +85,27 @@ things you have to choose first:
    local coach (the app must keep working offline — section 8 and 15).
 4. Ask consent in Settings before the first send, and show what is sent.
 
-### Not built, on purpose
+### Built since, in the same spirit
 
-- **Reminders / push notifications** — needs web push permission and a scheduled function;
-  version 2 item, still open.
+- **Protected rules** (`src/lib/rules.ts`, screen `/rules`) — the hours you keep free are
+  subtracted from the space the planner may use, and the screen says which window that
+  protects in words, not colours.
+- **The workload detector** (`src/lib/estimate.ts`) — demand against capacity, with four
+  reversible ways out of a full week. It never drops a duty and never touches a finished block.
+- **The AI profile** (`src/lib/memory.ts`, screen `/ai`) — a legible model of you: a life role,
+  one sentence, and up to 40 facts. A fact is a translation key plus numbers plus a switch, so
+  the app cannot write a sentence about you that you did not agree to.
+- **Timetable import** (`src/lib/ics.ts`) — reads `.ics` and spreadsheet exports on the device,
+  shows what it understood, and saves nothing until you press the button.
+- **A daily reminder** (`src/lib/reminders.ts`, Settings) — one nudge a day while the app is
+  open, at the hour you chose, saying only how much is planned and how much is done. There is no
+  server, so there is no push service and nothing to send. Permission is asked for when you
+  press the switch, and the screen says plainly that the app must be open.
+- **Day ratings** (`src/lib/ratings.ts`, Progress) — one word per finished day, and a reading of
+  the week that waits for two answered weeks before it names a pattern.
+
+### Still not built, on purpose
+
 - **A "chat" with the coach** — invites medical or personal disclosure. Section 9 asks the
   coach to stay away from mental-health treatment; a free text box makes that hard to keep.
 - **Any payment** — see [ROADMAP.md](ROADMAP.md).

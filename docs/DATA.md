@@ -78,6 +78,18 @@ week, so "start next week" simply shows the next Monday with no goals yet.
 ## Stored on the device, not in the database
 
 - **Coach switches** → `localStorage` `weekcoach.coach` (`{ suggestions, askTiming }`).
+- **Protected rules** → inside `weekcoach.rules` as `protect` (`{ evening, morning, dayOff,
+maxItems, peak }`), each window clamped and validated by `saneProtect()` in
+  `src/lib/rules.ts`. They are preferences, not data, so they stay on the device.
+- **The AI profile** → `localStorage` `weekcoach.ai.<user id>`, read back through
+  `saneProfile()`. It holds a life role, one sentence, and up to 40 short facts. A fact is a
+  translation key plus numbers plus an on/off switch — never invented prose — so every one of
+  them can be checked, switched off, or forgotten. Nothing is uploaded.
+- **Day ratings** → `localStorage` `weekcoach.ratings.<user id>` (`{ "2026-12-21": 4 }`).
+  A feeling, not a record: device-only, and included in **Export** because it is your data.
+- **Daily reminder** → `localStorage` `weekcoach.reminder` (`{ on, at, lastFired, asked }`).
+  The app never asks the browser for notification permission until you press the switch.
+- **Which period the goals screen opens on** → `localStorage` `weekcoach.period`.
 - **Measured timings** → `localStorage` `weekcoach.actual.<user id>`: `{ blockId: minutes }`,
   answered on Today after ticking. Included in the JSON export as `data.actual_minutes`, and
   cleared by _Forget what the coach learned_ and by deleting the account. The coach learns a

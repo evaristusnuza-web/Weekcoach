@@ -1,4 +1,7 @@
-# Screen designs (version 1)
+# Screen designs
+
+Version 1 screens are 1–8 below; version 2 adds **Rules & Review** and **AI Profile**, and
+version 3 adds the **period view** inside Weekly goals.
 
 Eight screens, one main action each. Mobile first: bottom navigation on phones, side menu on
 computers. Every sketch below is what the code in `src/screens/` produces.
@@ -55,12 +58,19 @@ computer (detected automatically). An **Install** button appears when the browse
 - Editing and deleting happen in a dialog; deleting shows **Undo** for 7 seconds.
 - A duty that overlaps an existing duty is **warned about, not blocked** (section 13).
 
-## 4. Weekly goals — `screens/Goals.tsx`
+## 4. Weekly goals — `screens/Goals.tsx` (with the version 3 period view)
 
 - Header with the week and ‹ › buttons to move a whole week.
 - Up to five goal cards. Each card: priority pill (P1/P2/P3), title, _x of y tasks_,
   its task rows (title + duration, struck through when done), **Add a task**.
 - Fifth goal disables **Add a goal** and says why.
+- **Version 3**: the goal dialog asks _how long does this goal run?_ — a week, a month, a
+  quarter or a year. A long goal is anchored on the first Monday **inside** its period, so it
+  still shows in every week of that month instead of disappearing after Sunday.
+- A **Month & Goals** card above the week list: a month / quarter / year picker, ‹ this one › to
+  move through periods, the goals anchored there with their percentage of finished minutes, and
+  one row per week of the period showing what was actually done in it (today's row is marked with
+  the word **now**, not with colour).
 - Empty screen invites one goal and explains that duties and activities carry over.
 
 ## 5. Weekly plan — `screens/Plan.tsx`
@@ -112,6 +122,32 @@ redirects here):
 - **The app**: install button or the manual steps, online/offline status, where the data lives.
 - **About**: what version 1 is, and that it asks for no card — no payments and no AI in
   this version.
+
+## 9. Rules & Review — `screens/Rules.tsx` (version 2) — `/rules`
+
+- Hero card: the hours you asked to keep free, written as sentences ("No work after 18:00",
+  "Sunday stays free"), with a "nothing yet" line when no rule is on.
+- Five rule blocks, each with a real switch (`role="switch"`, `aria-checked`) and the words
+  **On** / **Off** — never colour alone. Times use `TimeField`, days use `DayPicker`.
+- **Workload detector**: two bars (what the week asks for, what is available), a status word
+  (roomy / balanced / tight / over), the busiest days, and up to four reversible fixes. Every
+  fix is applied through the same `useWeek()` actions the plan screen uses and comes with
+  **Undo** in the toast.
+- **How good is this plan?** — a score out of 100 with reasons, each with a check or a cross.
+- **Bring in a timetable** — a file picker that reads `.ics`/`.csv` on this device, lists what
+  it found (and what it could not read), lets you untick anything, and only then saves duties.
+- Nothing here decides for the person; every control is a suggestion or a rule they set.
+
+## 10. AI Profile — `screens/AIProfile.tsx` (version 2) — `/ai`
+
+- A plain statement of what it is: a structured model of your week, on this device, with no
+  AI service involved.
+- Life role + one sentence about the week; the number of weeks studied.
+- "One thing to remember" — your own words become a stated fact.
+- The learned model: the timing factor per kind of block with how many answers it rests on,
+  the weakest day, the best window, the daily rest that was kept.
+- Every fact in memory with **You said** / **Learned**, its date, a switch, and **Forget**.
+- Controls: pause learning, export the profile as JSON, reset to nothing.
 
 ## Coach behaviour (version 2)
 
