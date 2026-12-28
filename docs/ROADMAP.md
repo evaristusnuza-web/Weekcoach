@@ -18,6 +18,8 @@ minutes) and by marking duties as fixed. Named per-rule protection is a version 
 
 ## Version 2 — AI coach, reminders, weekly review
 
+**Already built in this branch** (see [AI.md](AI.md)): the on-device coach — `src/lib/coach.ts`, `CoachCard` on Today and Week, `CoachReview` on Progress, the "how long did it really take?" question, `learnedFactors()`, and the two switches in Settings. A hosted language model, reminders and the calendar reader are still open.
+
 **New pieces**
 
 | Piece           | Where it goes                                             | Notes                                                                                                                                                                                         |

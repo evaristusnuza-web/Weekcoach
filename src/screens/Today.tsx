@@ -11,9 +11,11 @@ import {
 } from 'lucide-react';
 import { BlockCard, EditBlockDialog, MoveBlockDialog } from '../components/Block';
 import { Celebration, EmptyState } from '../components/Feedback';
+import { CoachCard } from '../components/CoachCard';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
-import { formatDuration, toMinutes } from '../lib/time';
+import { useUI } from '../state/UIContext';
+import { durationMinutes, formatDuration, toMinutes } from '../lib/time';
 import type { PlanBlock } from '../types';
 
 export function TodayScreen() {
@@ -29,8 +31,12 @@ export function TodayScreen() {
     removeBlock,
     generatePlan,
     planning,
+    actuals,
   } = useWeek();
   const { t, dayLabel } = useI18n();
+  const { coach } = useUI();
+  const { markActual } = useWeek();
+  const [askTiming, setAskTiming] = useState<PlanBlock | null>(null);
   const [moving, setMoving] = useState<PlanBlock | null>(null);
   const [editing, setEditing] = useState<PlanBlock | null>(null);
   const [fire, setFire] = useState(0);
@@ -53,12 +59,78 @@ export function TodayScreen() {
   const toggle = (block: PlanBlock) => {
     const next = block.status === 'done' ? 'planned' : 'done';
     void setBlockStatus(block.id, next);
-    if (next === 'done') setFire(value => value + 1);
+    if (next === 'done') {
+      setFire(value => value + 1);
+      // one quiet question, so the coach learns how long things really take
+      setAskTiming(coach.askTiming && !blockWasTimed(block) ? block : null);
+    } else {
+      setAskTiming(null);
+    }
+  };
+
+  /** nothing to ask twice for the same block */
+  function blockWasTimed(candidate: PlanBlock) {
+    return Boolean(actuals[candidate.id]);
+  }
+
+  const answer = (block: PlanBlock, minutes: number) => {
+    markActual(block.id, minutes);
+    setAskTiming(null);
   };
 
   return (
     <div className="relative mx-auto grid w-full max-w-2xl gap-5 py-2">
       <Celebration fire={fire} />
+
+      {askTiming ? (
+        <section
+          className="card anim-up border-brand bg-brand-soft/25"
+          aria-label={t('today.timingTitle')}
+        >
+          <h2 className="text-base font-semibold">{t('today.timingTitle')}</h2>
+          <p className="mt-1 text-sm text-muted">
+            {askTiming.title} ·{' '}
+            {t('today.timingPlanned', {
+              minutes: durationMinutes(askTiming.start_time, askTiming.end_time),
+            })}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(() => {
+              const planned = durationMinutes(askTiming.start_time, askTiming.end_time);
+              const choices = [
+                { label: t('today.timingAsPlanned'), minutes: planned },
+                {
+                  label: t('today.timingPlus', { n: Math.round((planned * 0.25) / 5) * 5 }),
+                  minutes: Math.round(planned * 1.25),
+                },
+                {
+                  label: t('today.timingPlus', { n: Math.round((planned * 0.5) / 5) * 5 }),
+                  minutes: Math.round(planned * 1.5),
+                },
+                { label: t('today.timingHalf'), minutes: Math.max(10, Math.round(planned / 2)) },
+              ];
+              return choices.map(choice => (
+                <button
+                  key={choice.label}
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={() => answer(askTiming, choice.minutes)}
+                >
+                  {choice.label}
+                </button>
+              ));
+            })()}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setAskTiming(null)}
+            >
+              {t('common.skip')}
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-muted">{t('today.timingNote')}</p>
+        </section>
+      ) : null}
 
       <header className="card card-hero">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -147,6 +219,8 @@ export function TodayScreen() {
           ))}
         </ul>
       )}
+
+      <CoachCard limit={2} />
 
       {overdue.length > 0 ? (
         <section className="card">

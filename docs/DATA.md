@@ -77,6 +77,12 @@ week, so "start next week" simply shows the next Monday with no goals yet.
 
 ## Stored on the device, not in the database
 
+- **Coach switches** → `localStorage` `weekcoach.coach` (`{ suggestions, askTiming }`).
+- **Measured timings** → `localStorage` `weekcoach.actual.<user id>`: `{ blockId: minutes }`,
+  answered on Today after ticking. Included in the JSON export as `data.actual_minutes`, and
+  cleared by _Forget what the coach learned_ and by deleting the account. The coach learns a
+  per-type factor from at least two answers.
+
 - **Theme** → `localStorage` `weekcoach.theme`.
 - **Language** → `localStorage` `weekcoach.language`, and also `profiles.language` when signed in.
 - **Planning rules** (gap between items, free minutes a day) → `localStorage`

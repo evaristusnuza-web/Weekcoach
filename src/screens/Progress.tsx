@@ -10,6 +10,7 @@ import {
   Timer,
   TrendingUp,
 } from 'lucide-react';
+import { CoachReview } from '../components/CoachReview';
 import { EmptyState, Stat } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
 import { useI18n } from '../i18n';
@@ -106,6 +107,8 @@ export function ProgressScreen() {
           hint={t('progress.minutesDone', { n: stats.minutesDone })}
         />
       </div>
+
+      <CoachReview />
 
       {/* Gentle nudge, never blame (section 7 and 13) */}
       {!todayHadWork && !yesterdayHadWork ? (

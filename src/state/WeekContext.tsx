@@ -47,6 +47,13 @@ export interface PlanReport {
 /** Last data we managed to load, so an offline phone still shows the plan (section 8). */
 const snapshotKey = (userId: string) => `weekcoach.snapshot.${userId}`;
 
+/**
+ * How long a block actually took, in minutes, after the person ticked it.
+ * Device-only on purpose: it is a habit measurement, not something to sync,
+ * and it is what the coach learns from (src/lib/coach.ts).
+ */
+const actualKey = (userId: string) => `weekcoach.actual.${userId}`;
+
 interface Snapshot {
   at: string;
   profile: Profile;
@@ -127,6 +134,11 @@ interface WeekValue {
 
   exportData(): void;
   wipeEverything(): Promise<void>;
+
+  /** blockId -> real minutes, from the "how long did it take?" question */
+  actuals: Record<string, number>;
+  markActual(id: string, minutes: number): void;
+  clearActuals(): void;
 }
 
 const WeekContext = createContext<WeekValue | null>(null);
@@ -146,6 +158,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   const userId = user?.id ?? null;
 
   const [loading, setLoading] = useState(true);
+  const [actuals, setActuals] = useState<Record<string, number>>({});
   const [ready, setReady] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -753,12 +766,62 @@ export function WeekProvider({ children }: { children: ReactNode }) {
   );
 
   /* ----------------------- account tools --------------------- */
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      const raw = localStorage.getItem(actualKey(userId));
+      setActuals(raw ? (JSON.parse(raw) as Record<string, number>) : {});
+    } catch {
+      setActuals({});
+    }
+  }, [userId]);
+
+  const writeActuals = useCallback(
+    (next: Record<string, number>) => {
+      setActuals(next);
+      if (!userId) return;
+      try {
+        localStorage.setItem(actualKey(userId), JSON.stringify(next));
+      } catch {
+        /* a full device store must never break the app */
+      }
+    },
+    [userId],
+  );
+
+  const markActual = useCallback(
+    (id: string, minutes: number) => {
+      if (!Number.isFinite(minutes) || minutes <= 0) return;
+      writeActuals({ ...actuals, [id]: Math.round(minutes) });
+    },
+    [actuals, writeActuals],
+  );
+
+  const clearActuals = useCallback(() => {
+    writeActuals({});
+    if (userId) {
+      try {
+        localStorage.removeItem(actualKey(userId));
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [userId, writeActuals]);
+
   const exportData = useCallback(() => {
     const payload = {
       app: 'WeekCoach',
       version: 1,
       exported_at: new Date().toISOString(),
-      data: { profile, obligations, activities, goals, tasks, plan_blocks: allBlocks },
+      data: {
+        profile,
+        obligations,
+        activities,
+        goals,
+        tasks,
+        plan_blocks: allBlocks,
+        actual_minutes: actuals,
+      },
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -770,7 +833,7 @@ export function WeekProvider({ children }: { children: ReactNode }) {
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 3000);
     toast({ message: t('profile.exportDone'), tone: 'success' });
-  }, [profile, obligations, activities, goals, tasks, allBlocks, today, toast, t]);
+  }, [profile, obligations, activities, goals, tasks, allBlocks, actuals, today, toast, t]);
 
   const wipeEverything = useCallback(async () => {
     if (!userId) return;
@@ -784,6 +847,12 @@ export function WeekProvider({ children }: { children: ReactNode }) {
         saveFailed();
         return;
       }
+    }
+    setActuals({});
+    try {
+      localStorage.removeItem(actualKey(userId));
+    } catch {
+      /* ignore */
     }
     setProfile(null);
     setObligations([]);
@@ -844,6 +913,9 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       blocksOn,
       exportData,
       wipeEverything,
+      actuals,
+      markActual,
+      clearActuals,
     }),
     [
       loading,
@@ -880,6 +952,9 @@ export function WeekProvider({ children }: { children: ReactNode }) {
       blocksOn,
       exportData,
       wipeEverything,
+      actuals,
+      markActual,
+      clearActuals,
     ],
   );
 

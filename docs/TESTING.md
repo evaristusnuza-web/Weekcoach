@@ -6,7 +6,7 @@ Give this to the 5–10 testers in section 10 of the product document.
 ## Automatic checks
 
 ```bash
-npm test        # 51 checks: planner 14, timetable 15, screens 8, repository 6,
+npm test        # 68 checks: planner 14, coach 15, timetable 15, screens 10, repository 6,
 #                 progress/time 5, dictionaries 3
 npm run build   # types are correct and the site compiles
 ```
@@ -60,6 +60,9 @@ Start with `npm run dev`, open the address on your laptop, then on a phone on th
 | 27  | Settings → theme: System, Light, Dark                                   | The screen changes at once; the choice survives a reload                                                                  |
 | 28  | Settings → planning rules: gap 30, free 90, then make the plan again    | The new plan obeys them; typing 900 for the gap is clamped back to 120                                                    |
 | 29  | Week → Download my timetable: all three formats                         | `.ics` imports into Google Calendar with the right times, `.csv` opens in Excel with accents, the page prints tidily      |
+| 30  | Tick a block on Today                                                   | One question: _how long did it really take?_ Skip works; the answer is remembered on the device                           |
+| 31  | Answer it twice for the same kind of task, then open Settings           | _What the coach learned_ shows a factor; **Forget what the coach learned** clears it                                      |
+| 32  | Accept a proposal, then press Undo in the toast                         | The block moves back exactly where it was; **Not now** stops that one proposal coming back                                |
 | 27  | Settings → theme: System, Light, Dark                                   | The screen changes at once; the choice survives a reload                                                                  |
 | 28  | Settings → planning rules: 30 minutes gap, 90 free minutes, then remake | The new plan obeys them; a value of 900 for the gap is clamped back to 120                                                |
 | 29  | Week → Download my timetable: all three formats                         | `.ics` imports into Google Calendar with the right times; `.csv` opens in Excel with accents; the page prints on one page |

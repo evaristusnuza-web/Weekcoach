@@ -113,6 +113,8 @@ src/
   types.ts            one type per database table
   lib/
     planner.ts        "Make my plan": duties -> goal tasks -> enjoyed activities
+    coach.ts          the coach: reads the week, proposes (never changes) anything
+    timetable.ts      writes the week as .ics, .csv or a printable page
     stats.ts          completion, goals advanced, streak
     time.ts           HH:MM <-> minutes, Monday-first weeks, interval maths
     supabase.ts       the Supabase client and the storage choice
@@ -127,7 +129,7 @@ src/
     WeekContext.tsx   the week data and every action you can take on it
     UIContext.tsx     theme, toasts with Undo, online/offline
   i18n/               en.ts and fr.ts - all words in one place
-  components/         buttons, fields, dialogs, block cards, navigation, toasts
+  components/         buttons, fields, switches, dialogs, block cards, coach cards, nav, toasts
   screens/            the eight screens: sign in, welcome, setup, goals, plan, today,
                       progress, settings
 supabase/migrations/  the database file you paste into Supabase
@@ -179,9 +181,31 @@ midnight, the BOM that keeps accents in Excel).
 
 ---
 
+### The coach (version 2, and why it needs no key)
+
+`src/lib/coach.ts` is the same kind of file as the planner: numbers in, proposals out. It
+looks at the week you already have and offers up to three small changes — move a block off
+the heavy day, carry yesterday's open work forward, lengthen a kind of task because your own
+answers say it runs long. **Nothing happens until you press Accept**, and everything it does
+can be undone from the toast, because it calls the same four functions the screens use.
+
+It learns from one quiet question on Today: _how long did it really take?_ Two answers about
+the same kind of block are enough before it mentions a pattern (and it only speaks up at 15%
+or more). Everything is on the device:
+
+- `localStorage` keys `weekcoach.coach` (the two switches) and `weekcoach.actual.<you>`;
+- no API key, no network call, no cost, no data leaving the phone;
+- **Settings → Coach** shows what it learned, and lets you forget it or switch it off.
+
+Want a hosted language model to write the sentences instead? **[docs/AI.md](docs/AI.md)**
+explains the three decisions that entails (provider and bill, where the key lives, what may
+leave the device) and why the seam is already in place.
+
+---
+
 ## 5. Check it works by hand
 
-`npm test` runs 51 automatic checks. For the full click-through list, open
+`npm test` runs 68 automatic checks. For the full click-through list, open
 **[docs/TESTING.md](docs/TESTING.md)** — it is the checklist from section 10 of the
 product document (empty week, very full week, overlaps, closing the app, offline, phone).
 
@@ -203,6 +227,9 @@ product document (empty week, very full week, overlaps, closing the app, offline
 ---
 
 ## 7. Privacy
+
+- The coach is local code. It sends nothing anywhere and stores its memory on your device
+  (see [docs/AI.md](docs/AI.md)).
 
 - Only the public (publishable) key is used in the browser. Row Level Security keeps each
   account's rows apart. There is no secret key in this project.

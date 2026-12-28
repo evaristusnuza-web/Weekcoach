@@ -113,6 +113,18 @@ redirects here):
 - **About**: what version 1 is, and that it asks for no card — no payments and no AI in
   this version.
 
+## Coach behaviour (version 2)
+
+- `CoachCard` (Today, Week): up to 3 proposals, each with **Accept** / **Not now**. A refusal
+  sticks for the session. Accept calls `moveBlock` / `setBlockTimes` / `removeBlock` /
+  `saveTask` + `generatePlan` — the same functions the buttons use — and answers with **Undo**.
+- `CoachReview` (Progress): what was finished, the strongest day, blocks moved by hand, the
+  streak, and exactly one thing to try next week.
+- Today asks _how long did it really take?_ once per finished block; answers live in
+  `weekcoach.actual.<user>` and feed `learnedFactors()`.
+- Two switches in Settings (proposals on/off, the timing question on/off) and a **Forget what
+  the coach learned** button. The card says plainly that nothing is sent anywhere.
+
 ## Shared behaviour
 
 - `AppShell`: five tabs — Today, Week, Goals, Progress, **Settings** — as a side menu ≥768px

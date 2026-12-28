@@ -19,26 +19,26 @@ website, setup, goals, weekly plan, today, progress, email sign-in, Supabase. No
 
 ## Document coverage
 
-| Document section                              | Where it lives                                                                         |
-| --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 3 Users                                       | Student/worker examples in setup; generic wording everywhere                           |
-| 5 Sign in                                     | `screens/SignIn.tsx`, `state/AuthContext.tsx`                                          |
-| 5 Welcome + home screen                       | `screens/Welcome.tsx`, `lib/pwa.ts`, `public/manifest.webmanifest`                     |
-| 5 My week setup                               | `screens/Setup.tsx`                                                                    |
-| 5 Weekly goals (max five)                     | `screens/Goals.tsx`, `MAX_GOALS`, SQL trigger `goals_max_five`                         |
-| 5 Weekly plan + Make my plan                  | `screens/Plan.tsx`, `lib/planner.ts`                                                   |
-| 5 Today                                       | `screens/Today.tsx`                                                                    |
-| 5 Progress                                    | `screens/Progress.tsx`, `lib/stats.ts`                                                 |
-| 6 AI coach (version 2)                        | Not built. Extension points: `Repository`, `lib/planner.ts` is pure, `docs/ROADMAP.md` |
-| 7 Colours, type, spacing, nav, motion         | `src/index.css`, `components/`                                                         |
-| 8 TypeScript/React/Vite/Tailwind/PWA/Supabase | `package.json`, `vite.config.ts`, `supabase/migrations/0001_init.sql`                  |
-| 8 RLS, public key only, offline last plan     | SQL policies, `lib/env.ts`, snapshot in `state/WeekContext.tsx`, `public/sw.js`        |
-| 9 Privacy and keys                            | No secret key in the repo; `.env.local` gitignored; README §7                          |
-| 10 Testing targets                            | `docs/TESTING.md` checklist                                                            |
-| 12 User journey                               | Welcome → setup → goals → plan → today → progress → next week                          |
-| 13 Feature rules                              | `lib/planner.ts`, `lib/time.ts`, `lib/stats.ts`, `data/`, `state/`                     |
-| 14 Database design                            | `supabase/migrations/0001_init.sql`, `src/types.ts`, `docs/DATA.md`                    |
-| 15 Errors, security, accessibility            | toasts + offline strip + snapshot, `ConfirmDialog`, labels/roles/focus rings           |
+| Document section                              | Where it lives                                                                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 3 Users                                       | Student/worker examples in setup; generic wording everywhere                                                                                     |
+| 5 Sign in                                     | `screens/SignIn.tsx`, `state/AuthContext.tsx`                                                                                                    |
+| 5 Welcome + home screen                       | `screens/Welcome.tsx`, `lib/pwa.ts`, `public/manifest.webmanifest`                                                                               |
+| 5 My week setup                               | `screens/Setup.tsx`                                                                                                                              |
+| 5 Weekly goals (max five)                     | `screens/Goals.tsx`, `MAX_GOALS`, SQL trigger `goals_max_five`                                                                                   |
+| 5 Weekly plan + Make my plan                  | `screens/Plan.tsx`, `lib/planner.ts`                                                                                                             |
+| 5 Today                                       | `screens/Today.tsx`                                                                                                                              |
+| 5 Progress                                    | `screens/Progress.tsx`, `lib/stats.ts`                                                                                                           |
+| 6 AI coach (version 2)                        | **Built locally** in this branch: `lib/coach.ts`, `CoachCard`, `CoachReview`, learned timings. A hosted model is a decision — see [AI.md](AI.md) |
+| 7 Colours, type, spacing, nav, motion         | `src/index.css`, `components/`                                                                                                                   |
+| 8 TypeScript/React/Vite/Tailwind/PWA/Supabase | `package.json`, `vite.config.ts`, `supabase/migrations/0001_init.sql`                                                                            |
+| 8 RLS, public key only, offline last plan     | SQL policies, `lib/env.ts`, snapshot in `state/WeekContext.tsx`, `public/sw.js`                                                                  |
+| 9 Privacy and keys                            | No secret key in the repo; `.env.local` gitignored; README §7                                                                                    |
+| 10 Testing targets                            | `docs/TESTING.md` checklist                                                                                                                      |
+| 12 User journey                               | Welcome → setup → goals → plan → today → progress → next week                                                                                    |
+| 13 Feature rules                              | `lib/planner.ts`, `lib/time.ts`, `lib/stats.ts`, `data/`, `state/`                                                                               |
+| 14 Database design                            | `supabase/migrations/0001_init.sql`, `src/types.ts`, `docs/DATA.md`                                                                              |
+| 15 Errors, security, accessibility            | toasts + offline strip + snapshot, `ConfirmDialog`, labels/roles/focus rings                                                                     |
 
 ## Decisions worth knowing
 
@@ -59,5 +59,5 @@ website, setup, goals, weekly plan, today, progress, email sign-in, Supabase. No
 
 ## What is deliberately not in version 1
 
-AI coach, reminders, weekly review text, month/year goals, sharing with a counselor, Android
+A hosted AI model, reminders, month/year goals, sharing with a counselor, Android
 APK, payments, push notifications, offline _editing_ in cloud mode.

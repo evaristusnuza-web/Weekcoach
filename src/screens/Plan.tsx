@@ -13,6 +13,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { BlockCard, EditBlockDialog, MoveBlockDialog } from '../components/Block';
+import { CoachCard } from '../components/CoachCard';
 import { DownloadPlanDialog } from '../components/DownloadPlan';
 import { EmptyState } from '../components/Feedback';
 import { useWeek } from '../state/WeekContext';
@@ -171,6 +172,8 @@ export function PlanScreen() {
         ) : null}
         <p className="mt-2 text-sm text-muted">{t('plan.keptNote')}</p>
       </header>
+
+      <CoachCard />
 
       {warnings.length > 0 ? (
         <section className="card border-warn">

@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { WEEKDAYS, toMinutes } from '../lib/time';
 import type { Weekday } from '../types';
@@ -181,6 +182,50 @@ export function SelectField<T extends string | number>({
 }
 
 /** Pick the days a duty repeats on. Buttons stay pressed, so colour is not the only clue. */
+/**
+ * A yes/no row that is 48px tall, says its state in words as well as in colour,
+ * and works with a keyboard (role="switch").
+ */
+export function SwitchField({
+  label,
+  help,
+  checked,
+  onChange,
+  onLabel,
+  offLabel,
+}: {
+  label: string;
+  help?: ReactNode;
+  checked: boolean;
+  onChange(next: boolean): void;
+  onLabel: string;
+  offLabel: string;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface p-3">
+      <span className="min-w-0">
+        <span className="block font-medium">{label}</span>
+        {help ? <span className="mt-1 block text-sm text-muted">{help}</span> : null}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`flex min-h-12 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition ${
+          checked
+            ? 'border-transparent bg-success text-[#1E1B2E]'
+            : 'border-line bg-surface-2 text-muted'
+        }`}
+      >
+        {checked ? <CheckCircle2 size={16} aria-hidden /> : <Circle size={16} aria-hidden />}
+        {checked ? onLabel : offLabel}
+      </button>
+    </div>
+  );
+}
+
 export function DayPicker({
   label,
   selected,

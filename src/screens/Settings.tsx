@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Smartphone,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   SunMoon,
   Trash2,
@@ -24,7 +25,8 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/Block';
 import { DownloadPlanDialog } from '../components/DownloadPlan';
-import { NumberField, TextField } from '../components/Field';
+import { learnedFactors } from '../lib/coach';
+import { NumberField, SwitchField, TextField } from '../components/Field';
 import { useAuth } from '../state/AuthContext';
 import { useWeek } from '../state/WeekContext';
 import { RULE_LIMITS, useUI, type ThemeChoice } from '../state/UIContext';
@@ -98,16 +100,38 @@ function Section({
   );
 }
 
+/** Where each kind of block is named in the dictionary. */
+const BLOCK_KEYS = {
+  obligation: 'plan.typeObligation',
+  goal_task: 'plan.typeGoalTask',
+  activity: 'plan.typeActivity',
+} as const;
+
 /**
  * Everything that used to sit on its own tab — profile, language, theme and the
  * planner's rules — now lives here, reached from the single Settings button.
  */
 export function SettingsScreen() {
   const { user, signOut, mode, resetWelcome } = useAuth();
-  const { profile, saveProfile, exportData, wipeEverything, obligations, goals, blocks, tasks } =
-    useWeek();
-  const { theme, setTheme, rules, setRules, resetRules, online } = useUI();
-  const { t, lang, setLang } = useI18n();
+  const {
+    profile,
+    saveProfile,
+    exportData,
+    wipeEverything,
+    obligations,
+    goals,
+    blocks,
+    tasks,
+    activities,
+    dates,
+    weekStart,
+    today,
+    planReport,
+    actuals,
+    clearActuals,
+  } = useWeek();
+  const { theme, setTheme, rules, setRules, resetRules, coach, setCoach, online, toast } = useUI();
+  const { t, lang, setLang, dayNames } = useI18n();
   const navigate = useNavigate();
 
   const [name, setName] = useState(profile?.name ?? user?.name ?? '');
@@ -234,6 +258,75 @@ export function SettingsScreen() {
             {t('settings.rulesApply')}
           </button>
         </div>
+      </Section>
+
+      <Section icon={Sparkles} title={t('coach.title')} help={t('coach.settingsHelp')}>
+        <SwitchField
+          label={t('coach.suggestSwitch')}
+          help={t('coach.suggestHelp')}
+          checked={coach.suggestions}
+          onChange={next => setCoach({ suggestions: next })}
+          onLabel={t('common.on')}
+          offLabel={t('common.off')}
+        />
+        <SwitchField
+          label={t('coach.timingSwitch')}
+          help={t('coach.timingHelp')}
+          checked={coach.askTiming}
+          onChange={next => setCoach({ askTiming: next })}
+          onLabel={t('common.on')}
+          offLabel={t('common.off')}
+        />
+        {profile ? (
+          <div className="rounded-xl bg-surface-2 px-3 py-2 text-sm">
+            <p className="font-medium">{t('coach.learnedTitle')}</p>
+            {learnedFactors({
+              today,
+              weekStart,
+              dates,
+              blocks,
+              tasks,
+              goals,
+              activities,
+              obligations,
+              unplaced: planReport?.unplaced ?? [],
+              actuals,
+              dailyRest: rules.dailyRest,
+              sleep: { start: profile.sleep_start, end: profile.sleep_end },
+              dayNames: dayNames.short,
+              typeNames: {
+                obligation: t('plan.typeObligation'),
+                goal_task: t('plan.typeGoalTask'),
+                activity: t('plan.typeActivity'),
+              },
+            }).map(entry => (
+              <p key={entry.type} className="mt-1 text-muted">
+                {t(BLOCK_KEYS[entry.type])}{' '}
+                {t('coach.learnedLine', {
+                  factor: Math.round(entry.factor * 100),
+                  n: entry.samples,
+                })}
+              </p>
+            ))}
+            {Object.keys(actuals).length === 0 ? (
+              <p className="mt-1 text-muted">{t('coach.learnedNone')}</p>
+            ) : null}
+          </div>
+        ) : null}
+        {Object.keys(actuals).length > 0 ? (
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm self-start"
+            onClick={() => {
+              clearActuals();
+              toast({ message: t('coach.forgot'), tone: 'info' });
+            }}
+          >
+            <RotateCcw size={16} aria-hidden />
+            {t('coach.forget')}
+          </button>
+        ) : null}
+        <p className="text-sm text-muted">{t('coach.whereDataGoes')}</p>
       </Section>
 
       <Section icon={Download} title={t('download.title')} help={t('download.intro')}>

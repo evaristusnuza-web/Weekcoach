@@ -128,6 +128,54 @@ describe('setup and the planner', () => {
   });
 });
 
+describe('the coach (version 2)', () => {
+  it('asks how long a finished task really took and remembers the answer', async () => {
+    render(<AppUnderTest />);
+    fireEvent.click(await screen.findByRole('button', { name: /Set up my week/i }));
+    await screen.findByText(/Three short steps/i);
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Use a student example/i }));
+    await waitFor(() => expect(text(/^Classes$/).length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Skip for now/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Make my plan/i }));
+    await waitFor(() => expect(text(/08:00 . 13:00/).length).toBeGreaterThan(0), { timeout: 4000 });
+
+    // straight to Today, where ticking happens
+    const todayLink = await screen.findAllByRole('link', { name: /^Today$/i });
+    fireEvent.click(todayLink[0]);
+    const tick = await screen.findByRole('button', { name: /Mark as done/i });
+    fireEvent.click(tick);
+
+    // the quiet question appears; answering it is stored on the device
+    await screen.findByText(/How long did it really take\?/i);
+    fireEvent.click(screen.getByRole('button', { name: /As planned/i }));
+    await waitFor(() =>
+      expect(
+        Object.keys(JSON.parse(localStorage.getItem('weekcoach.actual.practice-user') ?? '{}')),
+      ).toHaveLength(1),
+    );
+    expect(screen.queryByText(/How long did it really take\?/i)).toBeNull();
+  });
+
+  it('can be switched off in Settings, which states that nothing is sent', async () => {
+    render(<AppUnderTest />);
+    fireEvent.click(await screen.findByRole('button', { name: /Set up my week/i }));
+    const links = await screen.findAllByRole('link', { name: /^Settings$/i });
+    fireEvent.click(links[0]);
+    await screen.findByRole('heading', { name: /^Settings$/i });
+
+    const switches = screen.getAllByRole('switch');
+    expect(switches.length).toBeGreaterThanOrEqual(2);
+    expect(text(/No AI service is used and nothing is sent anywhere/i).length).toBeGreaterThan(0);
+
+    fireEvent.click(switches[0]);
+    await waitFor(() =>
+      expect(JSON.parse(String(localStorage.getItem('weekcoach.coach'))).suggestions).toBe(false),
+    );
+  });
+});
+
 describe('the settings tab', () => {
   it('holds theme, language and the planner rules behind one button', async () => {
     render(<AppUnderTest />);

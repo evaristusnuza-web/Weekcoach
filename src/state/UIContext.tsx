@@ -44,6 +44,19 @@ export const RULE_LIMITS = {
   dailyRest: { min: 0, max: 360 },
 } as const;
 
+/**
+ * The two coach switches (version 2). Both live on this device, like the theme,
+ * so turning the coach off is one press and needs no account.
+ */
+export interface CoachSettings {
+  /** show proposals on the Week and Progress screens */
+  suggestions: boolean;
+  /** after ticking a block, ask how long it really took (the coach learns from this) */
+  askTiming: boolean;
+}
+
+export const DEFAULT_COACH: CoachSettings = { suggestions: true, askTiming: true };
+
 interface UIValue {
   theme: ThemeChoice;
   setTheme(next: ThemeChoice): void;
@@ -52,6 +65,8 @@ interface UIValue {
   rules: PlanRules;
   setRules(patch: Partial<PlanRules>): void;
   resetRules(): void;
+  coach: CoachSettings;
+  setCoach(patch: Partial<CoachSettings>): void;
   toasts: Toast[];
   toast(request: ToastRequest): void;
   dismissToast(id: number): void;
@@ -60,6 +75,7 @@ interface UIValue {
 const UIContext = createContext<UIValue | null>(null);
 const THEME_KEY = 'weekcoach.theme';
 const RULES_KEY = 'weekcoach.rules';
+const COACH_KEY = 'weekcoach.coach';
 
 function readTheme(): ThemeChoice {
   try {
@@ -76,6 +92,20 @@ function clamp(value: unknown, limit: { min: number; max: number }, fallback: nu
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(limit.max, Math.max(limit.min, Math.round(n)));
+}
+
+function readCoach(): CoachSettings {
+  try {
+    const saved = localStorage.getItem(COACH_KEY);
+    if (!saved) return DEFAULT_COACH;
+    const parsed = JSON.parse(saved) as Partial<CoachSettings>;
+    return {
+      suggestions: typeof parsed.suggestions === 'boolean' ? parsed.suggestions : true,
+      askTiming: typeof parsed.askTiming === 'boolean' ? parsed.askTiming : true,
+    };
+  } catch {
+    return DEFAULT_COACH;
+  }
 }
 
 function readRules(): PlanRules {
@@ -95,6 +125,7 @@ function readRules(): PlanRules {
 export function UIProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeChoice>(readTheme);
   const [rules, setRulesState] = useState<PlanRules>(readRules);
+  const [coach, setCoachState] = useState<CoachSettings>(readCoach);
   const [isDark, setIsDark] = useState(false);
   const [online, setOnline] = useState(() => globalThis.navigator?.onLine ?? true);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -132,6 +163,14 @@ export function UIProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
   }, [rules]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COACH_KEY, JSON.stringify(coach));
+    } catch {
+      /* ignore */
+    }
+  }, [coach]);
 
   /* "No internet: show the last loaded plan" (section 15) */
   useEffect(() => {
@@ -190,6 +229,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   const resetRules = useCallback(() => setRulesState(DEFAULT_RULES), []);
 
+  const setCoach = useCallback((patch: Partial<CoachSettings>) => {
+    setCoachState(current => ({ ...current, ...patch }));
+  }, []);
+
   const value = useMemo<UIValue>(
     () => ({
       theme,
@@ -199,11 +242,26 @@ export function UIProvider({ children }: { children: ReactNode }) {
       rules,
       setRules,
       resetRules,
+      coach,
+      setCoach,
       toasts,
       toast,
       dismissToast,
     }),
-    [theme, setTheme, isDark, online, rules, setRules, resetRules, toasts, toast, dismissToast],
+    [
+      theme,
+      setTheme,
+      isDark,
+      online,
+      rules,
+      setRules,
+      resetRules,
+      coach,
+      setCoach,
+      toasts,
+      toast,
+      dismissToast,
+    ],
   );
 
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
